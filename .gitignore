@@ -1,0 +1,13 @@
+# Dev store — notes written by `python3 dev.py`. Real deployments keep this on
+# a named volume; here it is scratch.
+.dev-notes/
+
+node_modules/
+.DS_Store
+
+# Build output. `python3 tools/release.py` makes it; the sources are in
+# packages/release and the packages themselves.
+dist/
+
+compose.yml
+__pycache__/

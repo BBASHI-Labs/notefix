@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kite, Activity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- A prototype. It knows nothing about Notefix, and Notefix knows nothing
+     about it beyond the adapter in the harness page. -->
+<div class="app">
+
+  <header class="hdr">
+    <h1>Activity</h1>
+    <div class="avatar">PS</div>
+  </header>
+
+  <main class="scroll">
+    <div class="tile">
+      <div><div class="n">£1,204</div><div class="t">Spent in March</div></div>
+      <div><div class="n">£312</div><div class="t">Saved</div></div>
+    </div>
+
+    <h2 class="sec" style="margin-top:20px">By category</h2>
+    <div class="card">
+      <h3>Groceries</h3>
+      <p>£318.42 · 22% of your spending</p>
+      <div class="bar"><i style="width:22%"></i></div>
+    </div>
+    <div class="card">
+      <h3>Travel</h3>
+      <p>£204.10 · 14% of your spending</p>
+      <div class="bar"><i style="width:14%"></i></div>
+    </div>
+    <div class="card">
+      <h3>Eating out</h3>
+      <p>£186.75 · 13% of your spending</p>
+      <div class="bar"><i style="width:13%"></i></div>
+    </div>
+
+    <h2 class="sec" style="margin-top:20px">All activity</h2>
+    <div class="list">
+      <div class="row">
+        <div class="ic">AL</div>
+        <div class="who"><b>Ada Lovelace</b><span>Rent · split</span></div>
+        <div class="amt ">−£612.50</div>
+      </div>
+      <div class="row">
+        <div class="ic">PA</div>
+        <div class="who"><b>Pret A Manger</b><span>Coffee</span></div>
+        <div class="amt ">−£3.40</div>
+      </div>
+      <div class="row">
+        <div class="ic">P-</div>
+        <div class="who"><b>Payroll, Trellis Ltd</b><span>Salary</span></div>
+        <div class="amt in">+£2,840.00</div>
+      </div>
+      <div class="row">
+        <div class="ic">T</div>
+        <div class="who"><b>Thameslink</b><span>Travel</span></div>
+        <div class="amt ">−£18.60</div>
+      </div>
+      <div class="row">
+        <div class="ic">O</div>
+        <div class="who"><b>Ocado</b><span>Groceries</span></div>
+        <div class="amt ">−£74.12</div>
+      </div>
+      <div class="row">
+        <div class="ic">GH</div>
+        <div class="who"><b>Grace Hopper</b><span>Repaid you</span></div>
+        <div class="amt in">+£26.00</div>
+      </div>
+      <div class="row">
+        <div class="ic">S</div>
+        <div class="who"><b>Spotify</b><span>Subscription</span></div>
+        <div class="amt ">−£11.99</div>
+      </div>
+      <div class="row">
+        <div class="ic">EE</div>
+        <div class="who"><b>EDF Energy</b><span>Utilities</span></div>
+        <div class="amt ">−£96.40</div>
+      </div>
+      <div class="row">
+        <div class="ic">F</div>
+        <div class="who"><b>Foyles</b><span>Books</span></div>
+        <div class="amt ">−£31.00</div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="tabs">
+    <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg><span>Home</span></a>
+    <a href="cards.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/></svg><span>Cards</span></a>
+    <a href="activity.html" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 13L16 12h5"/></svg><span>Activity</span></a>
+    <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M21.5 12h-2.4M4.9 12H2.5M18.7 5.3l-1.7 1.7M7 17l-1.7 1.7M18.7 18.7 17 17M7 7 5.3 5.3"/></svg><span>Settings</span></a>
+  </nav>
+
+</div>
+<script>
+  // Toggles, so there is something to click that is not navigation.
+  document.querySelectorAll('.toggle').forEach(function (t) {
+    t.addEventListener('click', function () { t.classList.toggle('on'); });
+  });
+</script>
+</body>
+</html>

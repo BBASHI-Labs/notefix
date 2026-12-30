@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northwind Energy</title>
+<!--
+  A PLAIN WEBSITE. Not a prototype, not in a frame, not aware of Notefix.
+
+  Its job is to be hostile in the ordinary ways a real site is hostile, so that
+  the embed is tested against something more honest than a blank page:
+
+    - a global reset that resets everything, including buttons
+    - a sticky header at z-index 1000, which would cover a naive overlay
+    - the document itself scrolls, rather than a box inside it, which is the
+      case the layer's scroll finder does NOT handle on its own
+    - its own fonts and its own colours on generic elements
+
+  If the notes land, travel with the scroll, sit above the header, and the page
+  underneath stays clickable, the embed works.
+-->
+<style>
+  /* A reset of the kind that breaks careless overlays. */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  button, input { font: inherit; color: inherit; background: none; border: 0; }
+
+  :root {
+    --ink: #17212B; --ink-2: #5A6774; --line: #E3E8ED;
+    --sea: #0E7C86; --sand: #F7F5F1;
+  }
+
+  body {
+    font: 400 16px/1.65 Georgia, "Times New Roman", serif;
+    color: var(--ink-2); background: #fff;
+  }
+
+  .bar {
+    position: sticky; top: 0; z-index: 1000;   /* would cover a careless drawer */
+    display: flex; align-items: center; gap: 22px;
+    padding: 14px 28px; background: #fff; border-bottom: 1px solid var(--line);
+  }
+  .bar b { color: var(--ink); font-size: 17px; letter-spacing: -.01em; }
+  .bar nav { display: flex; gap: 18px; margin-left: auto; font-size: 14.5px; }
+  .bar nav a { color: var(--ink-2); text-decoration: none; }
+  .bar nav a:hover { color: var(--sea); }
+  .bar .cta {
+    background: var(--sea); color: #fff; padding: 9px 16px; border-radius: 6px;
+    font-size: 14px; cursor: pointer;
+  }
+
+  .wrap { max-width: 780px; margin: 0 auto; padding: 0 28px; }
+
+  .hero { padding: 76px 0 62px; background: var(--sand); }
+  .hero h1 {
+    font-size: clamp(32px, 5.4vw, 46px); line-height: 1.14; color: var(--ink);
+    letter-spacing: -.02em; max-width: 16ch;
+  }
+  .hero p { margin-top: 18px; max-width: 52ch; font-size: 18px; }
+
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 26px; color: var(--ink); letter-spacing: -.015em; margin-bottom: 14px; }
+  p + p { margin-top: 14px; }
+
+  .stats { display: flex; flex-wrap: wrap; gap: 34px; margin-top: 28px; }
+  .stat b { display: block; font-size: 32px; color: var(--sea); letter-spacing: -.02em; }
+  .stat span { font-size: 13.5px; }
+
+  .panel { background: var(--sand); border-radius: 10px; padding: 26px 28px; margin-top: 26px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+
+  footer { padding: 44px 0 70px; font-size: 14px; color: #8A95A0; }
+
+  .counter { margin-top: 22px; display: flex; align-items: center; gap: 14px; }
+  .counter button {
+    background: var(--sea); color: #fff; padding: 9px 15px; border-radius: 6px;
+    cursor: pointer; font-size: 14px;
+  }
+  .counter output { color: var(--ink); font-size: 15px; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <b>Northwind Energy</b>
+  <nav>
+    <a href="#supply">Supply</a>
+    <a href="#tariffs">Tariffs</a>
+    <a href="#about">About</a>
+  </nav>
+  <button class="cta" data-testid="get-a-quote">Get a quote</button>
+</div>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Power for eleven thousand homes in the north east.</h1>
+    <p>
+      We generate, store and supply renewable electricity from four sites
+      between Berwick and Alnwick. No gas, no offsetting, no fine print.
+    </p>
+  </div>
+</div>
+
+<section id="supply">
+  <div class="wrap">
+    <h2>Where it comes from</h2>
+    <p>
+      Three onshore wind sites and one run-of-river scheme feed a shared
+      substation at Chathill. Everything we sell is generated within forty miles
+      of the meter it reaches, which is unusual, and which is the entire reason
+      the tariff below looks the way it does.
+    </p>
+    <p>
+      Storage is a forty megawatt-hour battery installed in 2023. It exists to
+      carry the evening peak, not to trade on the wholesale market, and we
+      publish its state of charge every half hour.
+    </p>
+    <div class="stats">
+      <div class="stat"><b>11,240</b><span>Homes supplied</span></div>
+      <div class="stat"><b>4</b><span>Generating sites</span></div>
+      <div class="stat"><b>96%</b><span>Matched half-hourly</span></div>
+      <div class="stat"><b>40MWh</b><span>Storage</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="tariffs">
+  <div class="wrap">
+    <h2>What it costs</h2>
+    <p>
+      One tariff. It changes twice a year, in April and October, and we tell you
+      a month before it does.
+    </p>
+    <table data-testid="tariff-table">
+      <thead>
+        <tr><th>Plan</th><th>Unit rate</th><th>Standing charge</th><th>Exit fee</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Northwind Standard</td><td>21.4p / kWh</td><td>38p / day</td><td>None</td></tr>
+        <tr><td>Northwind Standard, Economy 7</td><td>24.9p day, 11.2p night</td><td>41p / day</td><td>None</td></tr>
+        <tr><td>Business, under 100MWh</td><td>19.8p / kWh</td><td>64p / day</td><td>None</td></tr>
+      </tbody>
+    </table>
+    <div class="panel">
+      <p>
+        We do not do introductory rates. A rate that only exists for nine months
+        is a rate designed to be forgotten about, and we would rather you did not
+        have to remember anything.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section id="about">
+  <div class="wrap">
+    <h2>Who runs it</h2>
+    <p>
+      Northwind is a community benefit society with nine hundred members. Members
+      elect the board, and any surplus after reinvestment goes to the Northwind
+      Fund, which last year paid for insulation in two hundred and six homes.
+    </p>
+    <p>
+      There is no parent company, no private equity, and nobody on the board is
+      paid more than four times the lowest salary in the organisation.
+    </p>
+
+    <!-- Something interactive, to prove the page is still usable underneath. -->
+    <div class="counter">
+      <button data-testid="join-button" id="join">Register interest</button>
+      <output id="count">0 people registered today</output>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Northwind Energy Society Ltd, registered in England. A demonstration page,
+    and not a real company.
+  </div>
+</footer>
+
+<script>
+  var n = 0;
+  document.getElementById('join').addEventListener('click', function () {
+    n++;
+    document.getElementById('count').textContent =
+      n + (n === 1 ? ' person' : ' people') + ' registered today';
+  });
+</script>
+
+<!-- THE WHOLE INSTALLATION. One tag, at the bottom, like any analytics snippet. -->
+<script src="/embed/notefix-embed.js"
+        data-project="Northwind Energy"
+        data-api="/api"
+        data-board="embed"
+        data-issues="queue"
+        data-docs="/site/docs/"></script>
+
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kite, Notefix (phone)</title>
+
+<!-- The mark, which this page did not declare at all. Without these a browser
+     falls back to /favicon.ico, there is none, and the tab shows a grey letter
+     instead -- on the demo, which is the page most people see first and the
+     one likeliest to be left open in a tab all afternoon. It looked fine on
+     staging only because that domain's icon was already cached from the site.
+
+     Absolute paths on purpose: this page is served from /mobile/, so
+     "favicon.svg" would be looked for at /mobile/favicon.svg. -->
+<link rel="icon" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- The layer, loaded BEFORE this page's own styles so anything below wins. -->
+<link rel="stylesheet" href="/notefix/notefix.css">
+<link rel="stylesheet" href="/shells/shells.css">
+
+<style>
+/* ============================================================================
+   The phone frame.
+
+   Kite is a phone app, so this frame is a phone and nothing else, the device
+   switcher belongs on the responsive demo, where there is something to switch
+   between. The phone chrome itself is in /shells, shared with that frame, so
+   there is exactly one drawing of a phone in this repo rather than two that
+   will quietly diverge.
+
+   What is left here is a masthead, a fit(), and about forty lines of adapter.
+   Nothing about pins, cards, drawers, sync or export appears in this file.
+   ========================================================================== */
+
+:root {
+  --shell:       #14171B;
+  --shell-2:     #1D2126;
+  --shell-line:  #2C3238;
+  --shell-text:  #C9CDD2;
+  --shell-muted: #8B9096;
+  --accent:      #3A6FF7;
+
+  --rv-font: Inter, system-ui, -apple-system, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+
+body {
+  background: var(--shell);
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #242a32 0%, rgba(36,42,50,0) 60%),
+    radial-gradient(80% 50% at 50% 105%, #16203a 0%, rgba(22,32,58,0) 70%);
+  color: var(--shell-text);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  display: flex; flex-direction: column; align-items: center;
+  overflow-x: hidden;
+}
+
+/* ---- Masthead ----------------------------------------------------------- */
+/* Two rows, always. The controls used to share the title's row and wrapped onto
+   a second one the moment "Add note" grew into "Click the screen…" and the tool
+   strip appeared. That changes the masthead's height, which moves the stage's
+   top, which is an input to fit(), so arming a note resized and shifted the
+   phone under the cursor you were about to click with. */
+/* The masthead IS the rail, shells.css owns its box (fixed, right edge,
+   212px, auto-hiding). Nothing to set here. */
+.masthead-top { display: flex; align-items: center; gap: 16px; }
+.mark {
+  width: 40px; height: 40px; flex: none; border-radius: 11px;
+  background: linear-gradient(145deg, #7BA2FF, #3A6FF7);
+  color: #fff; font: 700 18px/40px Inter, system-ui, sans-serif; text-align: center;
+}
+.titles { margin-right: auto; }
+.titles h1 { font: 700 19px/1.2 Inter, system-ui, sans-serif; color: #fff; letter-spacing: -.3px; }
+.titles p  { font: 400 12.5px/1.5 Inter, system-ui, sans-serif; color: var(--shell-muted); margin-top: 3px; }
+
+/* min-height, not height: the row must not collapse before the layer has
+   appended its buttons, or the phone jumps once on load as they arrive. */
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 38px; }
+/* `display: contents` lets the layer's buttons join this row as if they had
+   been written here. */
+.rv-slot { display: contents; }
+
+.btn {
+  font: 600 12.5px/1 Inter, system-ui, sans-serif;
+  color: var(--shell-text); background: var(--shell-2);
+  border: 1.5px solid var(--shell-line); border-radius: 11px;
+  padding: 0 14px; height: 38px;
+  display: inline-flex; align-items: center; gap: 7px;
+  text-decoration: none; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.btn:hover { background: #262b31; border-color: #3a424a; color: #fff; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn svg { width: 15px; height: 15px; flex: 0 0 15px; }
+
+/* ---- Stage -------------------------------------------------------------- */
+
+/* The stage IS the viewport, and the toolbar floats over it on the right edge
+   (see shells.css), the same arrangement as the device frame, because a phone
+   leaves the right of the screen free exactly the way a tablet does and two
+   different toolbars for the same job is how a thing stops feeling made. */
+body { overflow: hidden; }
+.note { display: none; }
+
+.stage {
+  position: fixed; inset: 0;
+  height: 100vh !important;
+  display: flex; align-items: center; justify-content: center;
+}
+.scaler { transform-origin: center center; }
+
+.note {
+  max-width: 760px; padding: 18px 20px 26px;
+  font: 400 12.5px/1.6 Inter, system-ui, sans-serif;
+  color: var(--shell-muted); text-align: center; text-wrap: pretty;
+}
+.note strong { color: var(--shell-text); font-weight: 600; }
+.note code {
+  font: 500 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--shell-2); border: 1px solid var(--shell-line);
+  border-radius: 5px; padding: 1px 5px;
+}
+
+/* A device frame inside a device is a smaller screen for no gain. */
+@media (max-width: 560px) {
+  body { background: var(--shell); overflow: hidden; }
+  .masthead.note { display: none; }
+  .scaler { width: 100%; transform: none !important; }
+  /* The toolbar is along the bottom on a phone (shells.css), so the prototype
+     stops above it rather than running underneath it. Kite's own tab bar is
+     the last thing in the app and the first thing a reviewer wants to point
+     at, and it was the exact strip of screen the toolbar was sitting on. */
+  /* `.dv[data-kind="phone"]`, not `.dv`. A media query adds no weight, so the
+     four rules below were losing to the shell's own `.dv[data-kind="phone"]`
+     and a phone was getting a DRAWN PHONE around the app: a 12px bezel, 56px
+     of corner radius, and a dynamic island painted over a real one. */
+  :root { --sn-bar: calc(60px + env(safe-area-inset-bottom, 0px)); }
+  .stage { align-items: flex-start; }
+  .dv[data-kind="phone"] {
+    width: 100%; height: calc(100dvh - var(--sn-bar));
+    border-radius: 0; padding: 0; box-shadow: none;
+  }
+  .dv[data-kind="phone"] .dv-screen {
+    width: 100%; height: calc(100dvh - var(--sn-bar)); border-radius: 0;
+  }
+  /* Real device, real status bar. Ours would be a drawing of one on top of it. */
+  .dv[data-kind="phone"] .dv-status,
+  .dv[data-kind="phone"] .dv-island { display: none; }
+  .dv[data-kind="phone"] .dv-view { inset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="masthead" id="masthead">
+  <div class="masthead-top">
+    <div class="mark">K</div>
+    <div class="titles">
+      <h1>Kite, phone walkthrough</h1>
+      <p>Pin a note or draw straight onto the prototype. Everyone opening this page sees the same marks.</p>
+    </div>
+  </div>
+  <!-- Icons and tooltips, not labels: see the note at the top of shells.css. -->
+  <nav class="controls">
+    <!-- The layer fills this: add, draw, hide markup, all notes, sync. -->
+    <div class="rv-slot" id="review-slot"></div>
+    <div class="sn-sep"></div>
+    <button class="btn" id="reset" type="button" aria-label="Reset demo"
+            data-tip="Reset demo, back to the first screen, notes kept">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.8 3.4v3.9h-3.9"/>
+      </svg>
+      <span class="sn-label">Reset demo</span>
+    </button>
+    <a class="btn" href="/desktop/" aria-label="Atlas demo" data-tip="Atlas, the responsive walkthrough">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="4" width="15" height="10" rx="1.6"/><path d="M7 17h6"/>
+      </svg>
+      <span class="sn-label">Atlas demo</span>
+    </a>
+  </nav>
+</header>
+
+<div class="stage" id="stage">
+  <div class="scaler" id="scaler"></div>
+</div>
+
+<p class="note">
+  A walkthrough harness, not production code. Notes are shared: they go to this
+  server as well as to this browser, so anyone opening the page sees them and
+  nothing is lost when a session ends. Export from <strong>All notes</strong> to
+  keep a copy that outlives the deploy. The prototype in the frame is
+  <code>examples/mobile-app</code>, and it knows nothing about any of this.
+</p>
+
+<script src="/notefix/notefix.js"></script>
+<script src="/shells/shells.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var PHONE = { kind: 'phone', w: 390, h: 844, status: 54 };
+
+  var scaler = document.getElementById('scaler');
+  var stage  = document.getElementById('stage');
+
+  /* Shown in a frame on another page (the site does this): the toolbar starts
+     pinned, remembered apart from this demo's own page, and links out of the
+     demo leave the frame rather than opening a second demo inside the first. */
+  var FRAMED = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
+
+  /* Whether this demo keeps notes on the server, where everyone trying it sees
+     everyone else's, or only in the browser that wrote them.
+
+     An ALLOWLIST rather than a list of public hosts to exclude, so the default
+     for any address nobody thought about -- a new domain, an IP, a preview
+     deployment, someone's copy of the repo -- is the private one. Getting this
+     backwards would not break anything visibly; it would just quietly start
+     keeping strangers' notes, which is the failure you find out about late. */
+  var SHARED = ['127.0.0.1', 'localhost', '::1', 'staging.notefix.app']
+    .indexOf(location.hostname) >= 0;
+
+  /* Where the guides are. The dev server keeps them under /site/docs/ beside
+     everything else; every deployment gives them their own host. Same list as
+     SHARED because it is the same question -- is this the machine it was
+     written on, or somewhere real. */
+  var DOCS_BASE = ['127.0.0.1', 'localhost', '::1'].indexOf(location.hostname) >= 0
+    ? '/site/docs/' : 'https://docs.notefix.app/';
+  if (FRAMED) [].forEach.call(document.querySelectorAll('.masthead a[href]'), function (a) { a.target = '_top'; });
+
+  Shells.rail(document.getElementById('masthead'),
+              { key: FRAMED ? 'sn_rail_pinned_framed' : 'sn_rail_pinned', pinned: FRAMED });
+
+  var shell = Shells.mount(scaler, {
+    src: '/apps/mobile/index.html',
+    title: 'Kite prototype',
+    loading: 'Loading Kite…',
+    paper: '#F6F7F9'
+  });
+  shell.set(PHONE);
+
+  var frame = shell.frame;
+  var veil  = shell.veil;
+
+  var review = null;
+
+  /* ---- Fit the phone to the window -------------------------------------- */
+
+  function fit() {
+    if (window.matchMedia('(max-width: 560px)').matches) return;
+    var el = shell.el;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+
+    /* The stage is the viewport and the rail floats, so the only thing between
+       the phone and the window is a little breathing room. The phone gets the
+       window; the cards use what is left. */
+    var availH = window.innerHeight - 28;
+    var availW = Math.min(window.innerWidth - 32, 1120);
+
+    var scale = Math.max(0.35, Math.min(1, availH / h, availW / w));
+    scaler.style.transform = 'scale(' + scale.toFixed(4) + ')';
+    stage.dataset.baseH = window.innerHeight;
+  }
+
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  fit();
+
+  /* ---- The veil ----------------------------------------------------------
+     Listen FIRST, then ask, in that order, so the event cannot slip through
+     the gap between the two. Asking matters because this script runs at the
+     bottom of <body> while <head> blocks on a webfont stylesheet and the layer;
+     the iframe is loading from the same origin all the while and on a warm cache
+     it wins that race comfortably. Its load event is then long gone before
+     anyone is listening.
+
+     That is not cosmetic: the veil is opaque and sits over the glass, so a
+     reveal that never happens eats every pin and stroke aimed at it until the
+     timeout below fires. */
+  function reveal() { veil.classList.add('gone'); fit(); }
+
+  frame.addEventListener('load', reveal);
+  if (frameSettled()) reveal();
+
+  /* about:blank reports 'complete' too, and revealing on that would uncover an
+     empty frame. */
+  function frameSettled() {
+    try {
+      var d = frame.contentDocument;
+      return !!d && d.readyState === 'complete' &&
+             frame.contentWindow.location.href !== 'about:blank';
+    } catch (e) { return false; }
+  }
+
+  setTimeout(reveal, 6000);
+
+  /* ======================================================================
+     The adapter, the only part of this page that knows it is holding Kite.
+
+     Kite is a set of static pages, so the URL already answers "which screen".
+     Nothing is read out of the app and nothing is written into it.
+     ====================================================================== */
+
+  var SCREENS = {
+    'index':    'Home',
+    'cards':    'Cards',
+    'activity': 'Activity',
+    'settings': 'Settings'
+  };
+
+  function routeOf() {
+    var p = frame.contentWindow.location.pathname;
+    p = p.replace(/\.html$/, '').replace(/^.*\//, '');
+    return p || 'index';
+  }
+  function urlFor(screen) { return '/apps/mobile/' + screen + '.html'; }
+
+  /* Reset the PROTOTYPE, not the walkthrough.
+     Kite keeps no state, so pointing the frame back at Home is the whole reset.
+     The sweep is for the day that changes: the layer keeps its notes in the SAME
+     localStorage bucket as the app, so a blanket clear() would eat them.
+     storageKeys() is the list to spare. */
+  document.getElementById('reset').addEventListener('click', function () {
+    try {
+      var keep = review ? review.storageKeys() : [];
+      var ls = frame.contentWindow.localStorage;
+      for (var i = ls.length - 1; i >= 0; i--) {
+        var k = ls.key(i);
+        if (k && keep.indexOf(k) < 0) ls.removeItem(k);
+      }
+    } catch (e) { /* frame still booting, the reload below is the reset anyway */ }
+    veil.textContent = 'Resetting Kite…';
+    veil.classList.remove('gone');
+    frame.src = urlFor('index');
+  });
+
+  /* ---- Mounting, and why this remounts ------------------------------------
+     The canvas is the layer's coordinate space and it is fixed at mount, so
+     whenever the canvas really changes the layer has to be rebuilt against the
+     new one. On a drawn phone it never changes. On a HELD one it does: the
+     screen is the window, and turning the phone swaps its two sides.
+
+     It is measured, never assumed: the shell's phone rules override the drawn
+     device to fill the window, so what this frame asks for and what it gets are
+     two different boxes. See canvas() in shells.js. */
+  var mounted = null;                       // the canvas this layer was built for
+
+  function mount() {
+    if (review) review.destroy();
+    var canvas = mounted = shell.canvas();
+
+    review = Notefix.mount({
+      frame:    frame,
+      viewport: shell.viewport,
+      stage:    stage,
+      device:   shell.device,                   // leader lines stop at the metal
+      toolbar:  document.getElementById('review-slot'),
+      veil:     veil,
+      size:     { w: canvas.w, h: canvas.h },
+      key:      'kite_notes_v1',
+      /* SHARED ONLY WHERE WE CONTROL WHO IS LOOKING. See SHARED above.
+
+         On the public marketing page a shared board meant anybody could write
+         anything and everybody after them would read it -- with no way to take
+         it down, because the dashboard's note view is deliberately read-only.
+         Text would have been embarrassing; a picture could have been a police
+         matter, served from our own domain to every visitor after it. Without a
+         sync url the layer keeps notes in the browser that wrote them: nothing
+         uploaded, nothing shared, nothing for us to host or have to remove.
+
+         It stays on for development and staging because this frame is also the
+         test harness -- the suite drives these two pages to prove the store
+         round trip and the whole connector circuit, and a demo with no server
+         cannot prove any of it.
+
+         seedUrl null because turning sync off turns the notes.json seed ON by
+         default (the two are alternative answers to "where do the notes start
+         from"), and there is no seed here -- so every visitor's console got a
+         404 on a public page. Harmless, handled, and exactly the kind of thing
+         somebody opens the inspector and judges you for. */
+      sync:     SHARED ? { url: '/api/mobile' } : null,
+      seedUrl:  null,
+      /* Exactly where the notes are private: the public demo. On development
+         and staging this frame is a working install with real connectors
+         attached, and telling a tester it is a demonstration would be a lie
+         that hides whether their tracker is actually wired up. */
+      demo:     !SHARED,
+      project:  'Kite',
+      screens:  SCREENS,
+      buttonClass: 'btn',
+      /* Whose this is, for the About section in settings. The domain is the
+         right one, it is where this repository lives; check that the bare
+         apex is the page you want people to land on rather than a redirect. */
+      about: { by: 'BBASHI GmbH', url: 'https://bbashi.com' },
+      /* Settings links each connection to its guide, and so does the dialog
+         behind Create an issue. A path, not a host, was right for the dev
+         server, where /site/docs/ is served next to everything else -- and a
+         404 everywhere it is deployed, because nginx gives the docs a host of
+         their own (docs.notefix.app) and notefix.app has no /site/ at all.
+         The kind of thing that only ever breaks where nobody is looking: it
+         works on the machine it was written on, and the link nobody clicks in
+         development is the first link a visitor clicks. */
+      docs: DOCS_BASE,                         // Settings links each connection to its guide
+      onLayout: fit,                            // gutters appeared or went away
+      /* How narrow the WINDOW may get before cards give up and live in the
+         drawer, `2 × (card + gap) + this`, so about 710px. */
+      minAppWidth: 120,
+
+      adapter: {
+        screen: function () {
+          try { return routeOf(); } catch (e) { return ''; }   // still booting
+        },
+        goTo: function (note, h) {
+          h.veil('Going to ' + h.label(note.screen) + '…');
+          frame.src = urlFor(note.screen);
+        },
+
+        /* ---- The connector seam, in PULL mode -----------------------------
+           The same seam the desktop frame has, and for the same reason, but
+           the phone had never been given one at all -- so a note here carried
+           no Create an issue button, and the part of the product that makes
+           the rest worth anything was missing from the demo people are most
+           likely to try.
+
+           It files nothing, and that is the design rather than a shortcut:
+           this page is public and unauthenticated, so any credential it held
+           would be a credential anybody could take. It marks the note
+           `requested`; whatever files the work polls for it from the private
+           side and closes the note when the work is really done.
+
+           On the public demo nothing is connected, which is the interesting
+           case rather than a broken one: the layer says what Create issue
+           WOULD do -- a ticket in GitHub, Jira or Trello carrying the
+           screenshot, the page and the note -- and offers the way to read
+           about connecting one. That is the loop, explained at the moment
+           somebody reaches for it. */
+        createIssue: Object.assign(function (note, api) {
+          api.done({
+            ref: 'QUEUED',
+            state: 'requested',
+            note: 'queued for the connector, nothing filed yet'
+          });
+        }, { queue: true })
+
+        /* No `scroller`. Kite has one overflow box between a fixed header and a
+           fixed tab bar, and the layer's default finder, what is painted at the
+           centre of the viewport, then up to the first scrolling ancestor,
+           picks it up without being told. */
+      }
+    });
+    fit();                 // again, now that the gutters can be measured
+  }
+
+  /* A visit starts blank.
+
+     Dropping the sync url stops notes reaching the server; it does NOT make
+     them go away, because localStorage outlives a refresh, a closed tab and a
+     restart. So a public demo without this would quietly accumulate: somebody
+     arrives, finds last Tuesday's pins from their own earlier visit, and reads
+     them as everyone else's -- which is the exact impression we removed sync
+     to avoid. Worse, whatever anybody typed would sit in their browser
+     indefinitely on a page that never said it was keeping anything.
+
+     Cleared here rather than inside mount(), which runs again on every resize
+     and orientation change: doing it there would wipe a note in the middle of
+     writing it. The layer derives these three from `key`, so they are the
+     names it is about to use. */
+  if (!SHARED) try {
+    ['kite_notes_v1', 'kite_notes_v1.bak', 'kite_notes_v1.reviewer']
+      .forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) { /* storage refused; the demo works without it */ }
+
+  mount();
+
+  /* Turning the phone is the moment this matters. Debounced, because a rotation
+     and a URL bar sliding away are both a burst of resize events, and never
+     mid-gesture: a remount builds a new layer, which would silently drop a note
+     armed and not yet placed, or an editor with a half-written sentence in it.
+     Wait for them to finish and ask again. */
+  var reTimer = null;
+  function watchCanvas() {
+    clearTimeout(reTimer);
+    reTimer = setTimeout(function again() {
+      if (document.querySelector('.rv-pin-layer.arming') ||
+          document.querySelector('.rv-card textarea, .rv-row textarea')) {
+        reTimer = setTimeout(again, 400);
+        return;
+      }
+      var now = shell.canvas(), was = mounted;
+      if (!was || Math.abs(now.w - was.w) > 2 || Math.abs(now.h - was.h) > 2) mount();
+    }, 250);
+  }
+  window.addEventListener('resize', watchCanvas);
+  window.addEventListener('orientationchange', watchCanvas);
+
+  /* ?note=<id> lands on that pin, on its screen, with the markup showing. It is
+     what turns "the header is too tight" in a chat thread into something anyone
+     can act on. Retried because a note written in someone else's browser is not
+     in this one until the first sync has landed. */
+  (function followDeepLink() {
+    var want = new URLSearchParams(location.search).get('note');
+    if (!want) return;
+    var tries = 0;
+    (function attempt() {
+      if (review.jumpTo(want)) return;
+      if (++tries < 40) setTimeout(attempt, 250);
+    })();
+  })();
+
+})();
+</script>
+</body>
+</html>

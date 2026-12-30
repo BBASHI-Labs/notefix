@@ -1,0 +1,11 @@
+{
+  "name": "notefix",
+  "private": true,
+  "description": "Dev dependencies for the browser-driven test suite ONLY. packages/layer has no dependencies and no build step, and that is what makes it droppable into a page somebody else owns. Nothing here may become a dependency of the layer.",
+  "scripts": {
+    "test": "node test/drive.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

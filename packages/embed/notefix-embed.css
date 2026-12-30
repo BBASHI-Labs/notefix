@@ -1,0 +1,594 @@
+/* ============================================================================
+   The boxes the embed builds, and nothing else.
+
+   Deliberately tiny. Everything that looks like Notefix is in notefix.css;
+   this only says where the layer's stage sits when the page IS the app, and
+   lifts the few pieces that live on <body> above whatever the host site has
+   already put on screen.
+   ========================================================================== */
+
+/* ---- The stage ------------------------------------------------------------
+   Over the page, corner to corner, and DEAF. The layer's own stylesheet already
+   assumes this: `.rv-pin-layer` takes no clicks and only the pins opt back in,
+   so the page underneath stays completely usable. Get this wrong and Notefix
+   becomes a sheet of glass nobody can click through, which is the one failure
+   that makes a site unusable rather than merely unannotated. */
+.sn-embed-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* Just under the top of the stacking range, leaving room above for the
+     pieces below that have to outrank it. A host site's own header is
+     routinely at 1000 and occasionally at 99999. */
+  z-index: 2147482000;
+}
+
+.sn-embed-viewport {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- The rail -------------------------------------------------------------
+   Where the layer puts its buttons. A column against the right edge, clear of
+   the bottom corner, because that corner is where every chat widget and cookie
+   banner on the web already lives.
+
+   Parked just off that edge until it is reached for, like the framed rail:
+   14px of margin plus its own width is exactly out of sight. See auto-hide,
+   below. */
+.sn-embed-rail {
+  position: fixed;
+  top: 50%;
+  right: 14px;
+  transform: translate(calc(100% + 14px), -50%);
+  z-index: 2147482100;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  border-radius: 15px;
+
+  /* Its own colours rather than inherited ones. This sits on somebody else's
+     page, and a control that takes the host's font and colour is a control
+     that looks broken on three quarters of the web. */
+  font: 500 12.5px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #E7E9EE;
+  background: rgba(22, 25, 30, .82);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1.5px solid rgba(255, 255, 255, .10);
+  box-shadow: 0 18px 44px -22px rgba(0, 0, 0, .85);
+
+  pointer-events: auto;
+}
+
+.sn-embed-rail:empty,
+.sn-embed-rail:not(:has(button:not(.sn-pin):not(.sn-tuck))) { display: none; }
+
+/* ---- Auto-hide ------------------------------------------------------------
+   Out while the pointer is on it, while a key has focus in it, or pinned.
+   `:has(:focus-visible)` rather than `:focus-within`, for the reason shells.css
+   gives: a mouse click leaves focus on the button, and `:focus-within` would
+   then hold the rail out for good after the first press.
+
+   HOVER INTENT, IN CSS. A transition takes its timing from the state it is
+   going TO, so the two delays below mean two different things: a short one
+   before coming out, so a pointer passing over the edge on its way somewhere
+   else does not throw a toolbar in its path, and a longer one before parking,
+   so a pointer that slips a few pixels off does not lose it mid-reach.
+
+   THE SAME NUMBERS AS shells.css, for the framed rail. The two stylesheets
+   cannot share a file (this package is four files a stranger copies), so they
+   share values instead: change one, change the other. */
+.sn-embed-rail {
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1) .4s,
+              right .42s cubic-bezier(.22, 1, .36, 1), left .42s cubic-bezier(.22, 1, .36, 1),
+              top .42s cubic-bezier(.22, 1, .36, 1), bottom .42s cubic-bezier(.22, 1, .36, 1),
+              box-shadow 0s linear .82s;
+}
+.sn-embed-rail:hover,
+.sn-embed-rail.pinned,
+.sn-embed-rail:has(:focus-visible) {
+  transform: translate(0, -50%);
+  transition: transform .34s cubic-bezier(.22, 1, .36, 1) .09s,
+              right .42s cubic-bezier(.22, 1, .36, 1), left .42s cubic-bezier(.22, 1, .36, 1),
+              top .42s cubic-bezier(.22, 1, .36, 1), bottom .42s cubic-bezier(.22, 1, .36, 1),
+              box-shadow 0s;
+}
+/* Parked, it casts no shadow: a shadow does not leave the screen with the
+   rail, and a grey band down the edge reads as a scrollbar. */
+.sn-embed-rail:not(:hover):not(.pinned):not(:has(:focus-visible)) { box-shadow: none; }
+
+/* The reach area. Invisible, and it travels with the rail, so it has to cover
+   everything the pointer might be on either way: out past the handle on the
+   left, and across the 14px margin on the right, between the rail and the
+   screen edge (or the drawer's edge). Without that margin covered, the rail
+   came out, left the pointer in the gap, parked under it, and came out again,
+   over and over, for as long as the pointer stayed still.
+
+   z-index -1 puts it behind the rail's own buttons, which it would otherwise
+   sit on top of and swallow the clicks for. */
+.sn-embed-rail::before {
+  content: '';
+  position: absolute; z-index: -1;
+  left: -44px; right: -15px; top: 50%; transform: translateY(-50%);
+  height: max(100%, 140px);
+}
+
+/* The handle: what says where to reach. Not a hairline flush with the edge,
+   which is exactly what a scrollbar looks like, but a thicker pill set in
+   from it, with a soft dark ring so it reads on a white page and a dark one
+   alike. It hangs off the rail's left edge, so with All notes open it sits at
+   the drawer's edge instead of the screen's. */
+.sn-embed-rail::after {
+  content: '';
+  position: absolute; left: -20px; top: 50%; transform: translateY(-50%);
+  width: 8px; height: 76px; border-radius: 99px;
+  background: #E9A13B;
+  box-shadow: 0 0 0 1.5px rgba(22, 25, 30, .18), 0 4px 12px -4px rgba(0, 0, 0, .3);
+  opacity: .95;
+  transition: opacity .2s ease .4s;
+}
+.sn-embed-rail:hover::after,
+.sn-embed-rail:has(:focus-visible)::after,
+.sn-embed-rail.pinned::after { opacity: 0; transition-delay: 0s; }
+.sn-embed-rail.pinned::before { display: none; }
+
+/* Placing a note: an unpinned rail gets out of the way of the click, at once. */
+body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned) {
+  transform: translate(calc(100% + 14px), -50%);
+  transition-delay: 0s;
+  pointer-events: none;
+}
+body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned)::before,
+body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned)::after { display: none; }
+
+/* The pin. A preference, not a tool: smaller than the tools, quiet, at the
+   top, and coloured only when it is on. */
+.sn-embed-rail button.sn-pin {
+  width: 32px; height: 26px;
+  color: rgba(231, 233, 238, .55);
+}
+.sn-embed-rail button.sn-pin:hover { color: #fff; }
+.sn-embed-rail button.sn-pin[aria-pressed="true"] { color: #E9A13B; }
+.sn-embed-rail .sn-pin svg { width: 15px; height: 15px; }
+
+/* ---- All notes is open ----------------------------------------------------
+   The drawer is lifted above the rail (below), which is right for everything
+   else a site has on screen and wrong for the rail: opened on the right, the
+   drawer slid straight over the buttons, including the one that closes it.
+
+   So, as the framed rail does in shells.css, the drawer moves the rail's home
+   rather than covering it: beside the drawer when it comes in from the right,
+   and up into the space left above it when it comes up from the bottom. Opened
+   on the left it is already clear. Same duration and curve as the drawer, so
+   the two travel together rather than one jumping. (The transitions themselves
+   are with auto-hide, above.) */
+html:not([data-sn-rail="left"]):not([data-sn-rail="top"]):not([data-sn-rail="bottom"]):not([data-sn-panel="left"]):not([data-sn-panel="bottom"])
+  body:has(.rv-drawer.open) .sn-embed-rail {
+  right: calc(min(380px, 92vw) + 14px);
+}
+html[data-sn-rail="left"][data-sn-panel="left"] body:has(.rv-drawer.open) .sn-embed-rail {
+  left: calc(min(380px, 92vw) + 14px);
+}
+html:not([data-sn-rail="top"]):not([data-sn-rail="bottom"])[data-sn-panel="bottom"]
+  body:has(.rv-drawer.open) .sn-embed-rail {
+  top: calc((100vh - var(--rv-sheet-h)) / 2);
+}
+html[data-sn-rail="bottom"][data-sn-panel="bottom"] body:has(.rv-drawer.open) .sn-embed-rail {
+  bottom: calc(var(--rv-sheet-h) + 14px);
+}
+
+/* ---- The rail on the other three edges ------------------------------------
+   Settings lets a reviewer dock the toolbar on any edge, and the layer stamps
+   the choice on <html> as data-sn-rail. The frames have always honoured it;
+   the embed now does too, with the same 14px of air from the edge, the same
+   handle turned to face the page, and the same way off screen. */
+html[data-sn-rail="left"] .sn-embed-rail {
+  right: auto; left: 14px;
+  transform: translate(calc(-100% - 14px), -50%);
+}
+html[data-sn-rail="left"] .sn-embed-rail::before { left: -15px; right: -44px; }
+html[data-sn-rail="left"] .sn-embed-rail::after  { left: auto; right: -20px; }
+
+html[data-sn-rail="top"] .sn-embed-rail,
+html[data-sn-rail="bottom"] .sn-embed-rail {
+  right: auto; left: 50%;
+  flex-direction: row;
+  max-width: calc(100vw - 28px);
+}
+html[data-sn-rail="top"] .sn-embed-rail {
+  top: 14px;
+  transform: translate(-50%, calc(-100% - 14px));
+}
+html[data-sn-rail="bottom"] .sn-embed-rail {
+  top: auto; bottom: 14px;
+  transform: translate(-50%, calc(100% + 14px));
+}
+html[data-sn-rail="left"] .sn-embed-rail:hover,
+html[data-sn-rail="left"] .sn-embed-rail.pinned,
+html[data-sn-rail="left"] .sn-embed-rail:has(:focus-visible) { transform: translate(0, -50%); }
+html[data-sn-rail="top"] .sn-embed-rail:hover,
+html[data-sn-rail="top"] .sn-embed-rail.pinned,
+html[data-sn-rail="top"] .sn-embed-rail:has(:focus-visible),
+html[data-sn-rail="bottom"] .sn-embed-rail:hover,
+html[data-sn-rail="bottom"] .sn-embed-rail.pinned,
+html[data-sn-rail="bottom"] .sn-embed-rail:has(:focus-visible) { transform: translate(-50%, 0); }
+
+/* Along an edge rather than down it, the reach area and the handle turn too. */
+html[data-sn-rail="top"] .sn-embed-rail::before,
+html[data-sn-rail="bottom"] .sn-embed-rail::before {
+  left: 50%; right: auto; width: max(100%, 140px); height: auto;
+  transform: translateX(-50%);
+}
+html[data-sn-rail="top"] .sn-embed-rail::before    { top: -15px; bottom: -44px; }
+html[data-sn-rail="bottom"] .sn-embed-rail::before { top: -44px; bottom: -15px; }
+html[data-sn-rail="top"] .sn-embed-rail::after,
+html[data-sn-rail="bottom"] .sn-embed-rail::after {
+  left: 50%; width: 76px; height: 8px;
+  transform: translateX(-50%);
+}
+html[data-sn-rail="top"] .sn-embed-rail::after    { top: auto; bottom: -20px; }
+html[data-sn-rail="bottom"] .sn-embed-rail::after { top: -20px; }
+
+/* A hairline across a column is a line along a row, which is no line at all. */
+html[data-sn-rail="top"] .sn-embed-rail .rv-sep,
+html[data-sn-rail="bottom"] .sn-embed-rail .rv-sep { width: 1px; height: 22px; margin: auto 3px; }
+html[data-sn-rail="top"] .sn-embed-rail button.sn-pin,
+html[data-sn-rail="bottom"] .sn-embed-rail button.sn-pin { width: 26px; height: 32px; }
+
+html[data-sn-rail="left"] body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned) {
+  transform: translate(calc(-100% - 14px), -50%);
+}
+html[data-sn-rail="top"] body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned) {
+  transform: translate(-50%, calc(-100% - 14px));
+}
+html[data-sn-rail="bottom"] body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned) {
+  transform: translate(-50%, calc(100% + 14px));
+}
+
+/* ---- The first visit ------------------------------------------------------
+   Out on its own for a few seconds, with one line beside it. See hello() in
+   notefix-embed.js. The line sits on the page side of the rail, whichever edge
+   the rail is on. */
+.sn-embed-rail.intro,
+html[data-sn-rail="left"] .sn-embed-rail.intro { transform: translate(0, -50%); }
+html[data-sn-rail="top"] .sn-embed-rail.intro,
+html[data-sn-rail="bottom"] .sn-embed-rail.intro { transform: translate(-50%, 0); }
+.sn-embed-rail.intro::after { opacity: 0; }
+
+.sn-embed-hello {
+  position: absolute; right: calc(100% + 14px); top: 50%;
+  transform: translateY(-50%);
+  width: 230px;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #16191E;
+  color: #E7E9EE;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .55);
+  font: 400 12.5px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  pointer-events: none;
+  animation: sn-hello-in .38s cubic-bezier(.22, 1, .36, 1) .5s both;
+  transition: opacity .3s ease;
+}
+.sn-embed-hello strong { font-weight: 650; color: #fff; }
+.sn-embed-hello span { color: #AEB4BE; }
+.sn-embed-hello.gone { opacity: 0; }
+html[data-sn-rail="left"] .sn-embed-hello { right: auto; left: calc(100% + 14px); }
+html[data-sn-rail="top"] .sn-embed-hello,
+html[data-sn-rail="bottom"] .sn-embed-hello { right: auto; left: 50%; transform: translateX(-50%); }
+html[data-sn-rail="top"] .sn-embed-hello    { top: calc(100% + 14px); }
+html[data-sn-rail="bottom"] .sn-embed-hello { top: auto; bottom: calc(100% + 14px); }
+@keyframes sn-hello-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Members only: the one button, and what it is for, beside the rail while it
+   is out. */
+.sn-embed-gate { position: relative; display: contents; }
+.sn-embed-gate-tip { animation: none; transition: opacity .2s ease; }
+.sn-embed-rail:not(:hover):not(.pinned):not(:has(:focus-visible)) .sn-embed-gate-tip { opacity: 0; }
+html[data-sn-theme="light"] .sn-embed-hello {
+  background: #fff; color: #1B2029; border: 1px solid #D8DBE0;
+  box-shadow: 0 14px 34px -18px rgba(30, 35, 45, .35);
+}
+html[data-sn-theme="light"] .sn-embed-hello strong { color: #1B2029; }
+html[data-sn-theme="light"] .sn-embed-hello span { color: #5A6472; }
+
+/* ---- Light ----------------------------------------------------------------
+   The frames' rail follows the reviewer's theme, and so does this one: the
+   same glass, the same greys. */
+html[data-sn-theme="light"] .sn-embed-rail {
+  color: #5A6472;
+  background: rgba(255, 255, 255, .82);
+  border-color: #D8DBE0;
+  box-shadow: 0 18px 44px -22px rgba(30, 35, 45, .35);
+}
+html[data-sn-theme="light"] .sn-embed-rail button:hover { background: rgba(20, 25, 35, .06); color: #1B2029; }
+html[data-sn-theme="light"] .sn-embed-rail button.sn-pin { color: rgba(90, 100, 114, .7); }
+html[data-sn-theme="light"] .sn-embed-rail button.sn-pin:hover { color: #1B2029; }
+html[data-sn-theme="light"] .sn-embed-rail button.sn-pin[aria-pressed="true"] { color: #C97F12; }
+@media (prefers-reduced-motion: reduce) {
+  .sn-embed-rail, .sn-embed-rail::after { transition: none; }
+}
+
+/* The layer builds plain buttons and expects the host to dress them. Square,
+   iconic, quiet: 56px of icons rather than 212px of words, the same argument
+   the framed rail makes. */
+.sn-embed-rail button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  flex: none;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+
+  /* The host page's reset cannot be trusted to have left any of this alone. */
+  box-sizing: border-box;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.sn-embed-rail button:hover   { background: rgba(255, 255, 255, .10); }
+.sn-embed-rail button:active  { background: rgba(255, 255, 255, .16); }
+.sn-embed-rail button:focus-visible {
+  /* The tool's own accent, the same ring the layer draws on its own controls.
+     It was a hardcoded purple, which belonged to nothing: not the mark, not
+     the layer, not the site. */
+  outline: 2px solid var(--rv-accent, #E9A13B);
+  outline-offset: 2px;
+}
+.sn-embed-rail button svg { width: 19px; height: 19px; display: block; }
+
+/* ---- Standing down --------------------------------------------------------
+   `rv-off` is Notefix switched off, which a site now only gets by asking for
+   it: `data-phone="off"`. The layer hides its own overlays and cannot hide the
+   TOOLBAR, because the toolbar is the host's element and the layer has never
+   been told what it is called. In this package the host is us, so we can.
+   Without this, off would mean buttons floating over a page that has no notes
+   on it, which is worse than either state on its own. */
+.rv-off .sn-embed-stage,
+.rv-off .sn-embed-rail { display: none !important; }
+
+/* ---- The rail on a phone --------------------------------------------------
+   Along the bottom and standing still. The reasons are in shells.css, beside
+   the framed rail's copy of this, and they are the same reasons: parking is
+   something you undo by reaching, and a thumb does not reach.
+
+   As there, most of the work is done by the bottom dock, which notefix.js
+   chooses on a phone, and these rules only say what a phone changes about it.
+
+   `sn-phone`, which notefix-embed.js sets, rather than the layer's `rv-phone`:
+   the toolbar is ours, and it is on the page in one case where the layer is
+   not mounted at all. See phoneWatch() there.
+
+   The bar is flush with the bottom of the screen rather than floating 14px
+   above it, because that 14px is where the home bar and the browser's own
+   toolbar are, and a bar there is a bar half under the operating system. */
+html.sn-phone .sn-embed-rail {
+  top: auto; left: 0; right: 0;
+  /* THE SHEET'S SIZE AND THE SHEET'S TRAVEL ARE TWO DIFFERENT MOVEMENTS, and
+     the bar answers them differently, because for most of a phone's life it is
+     that sheet's top edge.
+
+     SIZE is instant: the panel is three heights - the list, one note, Settings
+     - and it swaps between them by changing `height`, with no animation, so the
+     bar has to land on the new edge in the same frame. That is `bottom`, kept
+     deliberately out of the transition list below.
+
+     TRAVEL is animated: the panel comes and goes by sliding a transform, so the
+     bar slides by the same transform, on the same curve, for the same duration.
+     --sn-dock is how far DOWN from that edge it currently sits: the whole sheet
+     while the sheet is away, which is what puts it on the bottom of the screen,
+     and nothing once the sheet is here. */
+  --sn-dock: var(--rv-sheet-now, 0px);
+  bottom: calc(var(--rv-sheet-now, 0px) + var(--rv-kb, 0px));
+  max-width: none;
+  /* Said here as well as by the bottom dock, because of the one case that has
+     no dock: a members-only site the visitor has not signed into never mounts
+     the layer, so nothing stamps `data-sn-rail` and the bar would be a column
+     of one button lying on its side. */
+  flex-direction: row;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  /* The layer's own glass rather than this file's slightly different mix.
+     With All notes open the bar is the top of that sheet (below), and two
+     panels a few per cent apart in a stack look like a mistake. */
+  background: var(--rv-panel, rgba(23, 27, 32, .86));
+  backdrop-filter: var(--rv-blur, blur(22px) saturate(1.15));
+  -webkit-backdrop-filter: var(--rv-blur, blur(22px) saturate(1.15));
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  transform: translateY(var(--sn-dock));
+  box-shadow: 0 -18px 44px -24px rgba(0, 0, 0, .85);
+  /* The panel's own curve and duration (.rv-drawer in notefix.css). Two halves
+     of one object cannot travel at different speeds.
+
+     COMING BACK WAITS: going away is immediate, the rules below say so, and the
+     return is held until the sheet has finished sliding down. Without it the
+     bar is back on the bottom of the screen while the note is still descending
+     over it, and you get two stacked panels for a fifth of a second. */
+  transition: transform .38s var(--rv-ease, cubic-bezier(.22, 1, .36, 1)),
+              opacity .16s linear .26s;
+}
+html.sn-phone.rv-keys .sn-embed-rail { padding-bottom: 8px; }
+/* Hover, pin, focus, the hello: on a phone they all mean where it already is,
+   which is ON THE SHEET'S EDGE, not at the bottom of the screen. They restate
+   the dock rather than cancelling it to `none`, because they outrank the base
+   rule and a bar that answered an invented hover by forgetting where the sheet
+   was would drop to the bottom and stay there. */
+html.sn-phone .sn-embed-rail:hover,
+html.sn-phone .sn-embed-rail.pinned,
+html.sn-phone .sn-embed-rail.intro,
+html.sn-phone .sn-embed-rail:has(:focus-visible) {
+  transform: translateY(var(--sn-dock));
+  transition: transform .38s var(--rv-ease, cubic-bezier(.22, 1, .36, 1)),
+              opacity .16s linear .26s;
+}
+html.sn-phone .sn-embed-rail::before,
+html.sn-phone .sn-embed-rail::after { display: none; }
+html.sn-phone .sn-embed-rail .sn-pin,
+html.sn-phone .sn-embed-rail .rv-sep { display: none; }
+html.sn-phone .sn-embed-rail button { width: 46px; height: 44px; }
+html.sn-phone .sn-embed-rail button svg { width: 20px; height: 20px; }
+
+/* All notes open: the bar is the TOP OF THE SHEET, not a second panel resting
+   on it. It keeps its rounded top, the sheet below it is square, and a
+   hairline divides them, so what comes up is one panel with a row of tools
+   across it. It also holds the button that closes the thing.
+
+   Written against the same two attributes as the rule it is overruling, which
+   is a `:not()` chain five attributes long, so that it outweighs it. */
+html.sn-phone[data-sn-rail][data-sn-panel] body:has(.rv-drawer.open) .sn-embed-rail,
+html.sn-phone body:has(.rv-drawer.open) .sn-embed-rail {
+  left: 0; right: 0; top: auto;
+  /* On the edge: nothing left to dock by. */
+  --sn-dock: 0px;
+  /* Said AGAIN here, and not left to the base phone rule, because the bottom
+     dock's own `bottom: calc(var(--rv-sheet-h) + 14px)` is written against two
+     attributes and outweighs it. Drop this and the bar sits 14px above where
+     the sheet COULD have reached rather than on the sheet that is there. */
+  bottom: calc(var(--rv-sheet-now, 0px) + var(--rv-kb, 0px));
+  border-bottom: 1.5px solid var(--rv-line, rgba(255, 255, 255, .10));
+  padding-bottom: 8px;
+}
+
+/* WRITING A NOTE. The panel is that note and nothing else, and these are the
+   tools for the page behind it: pin, draw, hide, list. None of them is what
+   somebody halfway through a sentence wants, and a bar left hanging where the
+   full-height sheet WOULD have been is a bar floating in the middle of the
+   screen. It comes back when the note does, which is when the sheet goes. */
+html.sn-phone[data-sn-rail][data-sn-panel] body:has(.rv-drawer.rv-one) .sn-embed-rail,
+html.sn-phone body:has(.rv-drawer.rv-one) .sn-embed-rail {
+  /* It FADES where it stands rather than sliding away. Sliding meant travelling
+     the height of the sheet it was sitting on, so asking for one note while the
+     list was open sent the bar sweeping down the whole screen. Nothing has to
+     move for a thing to stop being there. */
+  opacity: 0;
+  transition-delay: 0s;
+  pointer-events: none;
+}
+
+/* Leaving a note: out of the way of the tap that places it. */
+html.sn-phone body:has(.rv-pin-layer.arming) .sn-embed-rail,
+html.sn-phone body:has(.rv-pin-layer.arming) .sn-embed-rail:not(.pinned) {
+  opacity: 0;
+  transition-delay: 0s;
+  pointer-events: none;
+}
+
+/* The welcome, the first time. "Beside the rail" is off the bottom of the
+   screen when the rail is on the bottom edge, so on a phone it sits above it,
+   across the width. */
+html.sn-phone .sn-embed-hello {
+  right: 12px; left: 12px; top: auto; bottom: calc(100% + 12px);
+  width: auto;
+  transform: none;
+}
+
+/* ---- Above the host's own furniture ---------------------------------------
+   These four live on <body>, outside the stage, and the layer gives them 60 to
+   140. That is plenty inside a harness and nothing at all on a real site, where
+   a sticky header at z-index 1000 would simply cover the drawer.
+
+   Lifted, keeping the layer's own relative order: drawer, then modal, then
+   toast, then the tooltip on top of all of it. */
+.rv-drawer { z-index: 2147482500 !important; }
+.rv-modal  { z-index: 2147482600 !important; }
+.rv-toast  { z-index: 2147482700 !important; }
+.rv-tip    { z-index: 2147482800 !important; }
+
+/* ---- Do not let the host's stylesheet in --------------------------------
+   Not a reset of the whole layer, which would be a second stylesheet to keep
+   in step with the first. Only the handful of declarations a site's global
+   rules land on hardest: box sizing, the inherited font on form controls, and
+   images inside a note. */
+.sn-embed-stage *,
+.rv-drawer *,
+.rv-modal *,
+.rv-toast *,
+.rv-tip * { box-sizing: border-box; }
+
+/* The layer's own font, named rather than inherited. `inherit` here used to
+   hand every field the host page's body font, so on a site set in Georgia the
+   note box and the name field were Georgia too. This file loads after the
+   layer's and matches as strongly, so whatever it says is what they get. */
+.sn-embed-stage,
+.rv-drawer,
+.rv-modal,
+.rv-toast,
+.rv-tip,
+.rv-drawer input,
+.rv-drawer textarea,
+.rv-drawer button,
+.rv-drawer select,
+.rv-modal input,
+.rv-modal textarea,
+.rv-modal button,
+.sn-embed-stage input,
+.sn-embed-stage textarea,
+.sn-embed-stage button,
+.sn-embed-stage select { font-family: var(--rv-font); }
+
+.sn-embed-stage img,
+.rv-drawer img { max-width: 100%; }
+
+/* ---- On a phone: tucked away, or out --------------------------------------
+   See phoneTuck() in notefix-embed.js. Off a phone neither button exists as far
+   as anyone can tell: the desktop has its own auto-hide and its pin.
+
+   Tucked, the bar slides down past the bottom edge on the same curve it always
+   moves on, and the round Notes button waits in the bottom-left corner. Not while All notes is
+   open (the bar is that sheet's top edge), not while a note is being placed, and
+   not during the first visit's hello, which would be pointing at nothing. */
+.sn-embed-rail button.sn-tuck, .sn-tab { display: none; }
+html.sn-phone .sn-embed-rail button.sn-tuck {
+  display: inline-flex; align-items: center; justify-content: center;
+  order: 99; margin-left: 2px; color: rgba(231, 233, 238, .6);
+}
+html.sn-phone .sn-embed-rail button.sn-tuck:hover { color: #fff; }
+html.sn-phone .sn-embed-rail button.sn-tuck svg { width: 20px; height: 20px; }
+html.sn-phone body:has(.rv-drawer.open) .sn-embed-rail button.sn-tuck { display: none; }
+
+html.sn-phone.sn-tucked body:not(:has(.rv-drawer.open)):not(:has(.rv-pin-layer.arming)) .sn-embed-rail:not(.intro) {
+  /* Past the bottom edge, measured from where the bar normally docks. */
+  transform: translateY(calc(var(--sn-dock, 0px) + 100% + 24px));
+  pointer-events: none;
+}
+
+html.sn-phone.sn-tucked body:not(:has(.rv-drawer.open)):not(:has(.rv-pin-layer.arming)):not(:has(.sn-embed-rail.intro)) .sn-tab {
+  display: flex; align-items: center; justify-content: center;
+  /* Bottom-LEFT: the right corner is where a site's chat widget or back-to-top button usually is. */
+  position: fixed; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px) + var(--rv-kb, 0px));
+  width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  pointer-events: auto; cursor: pointer;
+  color: #E7E9EE;
+  background: var(--rv-panel, rgba(22, 25, 30, .86));
+  backdrop-filter: var(--rv-blur, blur(16px) saturate(140%));
+  -webkit-backdrop-filter: var(--rv-blur, blur(16px) saturate(140%));
+  border: 1px solid rgba(255, 255, 255, .10);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .7);
+  z-index: 2147482100;
+  animation: sn-tab-in .3s cubic-bezier(.22, 1, .36, 1) .2s both;
+}
+.sn-tab svg { width: 22px; height: 22px; }
+@keyframes sn-tab-in { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+html[data-sn-theme="light"].sn-phone .sn-tab { color: #1B2029; background: rgba(255, 255, 255, .9);
+  border-color: rgba(20, 25, 35, .12); }
+html[data-sn-theme="light"].sn-phone .sn-embed-rail button.sn-tuck { color: rgba(90, 100, 114, .8); }
+

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kite, Kite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- A prototype. It knows nothing about Notefix, and Notefix knows nothing
+     about it beyond the adapter in the harness page. -->
+<div class="app">
+
+  <header class="hdr">
+    <h1>Kite</h1>
+    <button class="ghost" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg></button><div class="avatar">PS</div>
+  </header>
+
+  <main class="scroll">
+    <section class="balance">
+      <div class="label">Everyday account</div>
+      <div class="amount">£4,182.19</div>
+      <div class="delta">+£312.40 this month</div>
+    </section>
+
+    <div class="actions">
+      <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8Z"/></svg> Send</button>
+      <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/></svg> Request</button>
+      <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v5a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v5"/><path d="M15 17l3 3 3-3"/></svg> Split</button>
+    </div>
+
+    <h2 class="sec">Recent</h2>
+    <div class="list">
+      <div class="row">
+        <div class="ic">AL</div>
+        <div class="who"><b>Ada Lovelace</b><span>Rent · split</span></div>
+        <div class="amt ">−£612.50</div>
+      </div>
+      <div class="row">
+        <div class="ic">PA</div>
+        <div class="who"><b>Pret A Manger</b><span>Coffee</span></div>
+        <div class="amt ">−£3.40</div>
+      </div>
+      <div class="row">
+        <div class="ic">P-</div>
+        <div class="who"><b>Payroll, Trellis Ltd</b><span>Salary</span></div>
+        <div class="amt in">+£2,840.00</div>
+      </div>
+      <div class="row">
+        <div class="ic">T</div>
+        <div class="who"><b>Thameslink</b><span>Travel</span></div>
+        <div class="amt ">−£18.60</div>
+      </div>
+      <div class="row">
+        <div class="ic">O</div>
+        <div class="who"><b>Ocado</b><span>Groceries</span></div>
+        <div class="amt ">−£74.12</div>
+      </div>
+      <div class="row">
+        <div class="ic">GH</div>
+        <div class="who"><b>Grace Hopper</b><span>Repaid you</span></div>
+        <div class="amt in">+£26.00</div>
+      </div>
+      <div class="row">
+        <div class="ic">S</div>
+        <div class="who"><b>Spotify</b><span>Subscription</span></div>
+        <div class="amt ">−£11.99</div>
+      </div>
+      <div class="row">
+        <div class="ic">EE</div>
+        <div class="who"><b>EDF Energy</b><span>Utilities</span></div>
+        <div class="amt ">−£96.40</div>
+      </div>
+      <div class="row">
+        <div class="ic">F</div>
+        <div class="who"><b>Foyles</b><span>Books</span></div>
+        <div class="amt ">−£31.00</div>
+      </div>
+      <div class="row">
+        <div class="ic">AT</div>
+        <div class="who"><b>Alan Turing</b><span>Dinner · split</span></div>
+        <div class="amt ">−£22.75</div>
+      </div>
+      <div class="row">
+        <div class="ic">U</div>
+        <div class="who"><b>Uber</b><span>Travel</span></div>
+        <div class="amt ">−£14.20</div>
+      </div>
+      <div class="row">
+        <div class="ic">W</div>
+        <div class="who"><b>Waterstones</b><span>Books</span></div>
+        <div class="amt ">−£18.99</div>
+      </div>
+      <div class="row">
+        <div class="ic">CT</div>
+        <div class="who"><b>Council Tax</b><span>Direct debit</span></div>
+        <div class="amt ">−£148.00</div>
+      </div>
+      <div class="row">
+        <div class="ic">KJ</div>
+        <div class="who"><b>Katherine Johnson</b><span>Repaid you</span></div>
+        <div class="amt in">+£40.00</div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="tabs">
+    <a href="index.html" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg><span>Home</span></a>
+    <a href="cards.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/></svg><span>Cards</span></a>
+    <a href="activity.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 13L16 12h5"/></svg><span>Activity</span></a>
+    <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M21.5 12h-2.4M4.9 12H2.5M18.7 5.3l-1.7 1.7M7 17l-1.7 1.7M18.7 18.7 17 17M7 7 5.3 5.3"/></svg><span>Settings</span></a>
+  </nav>
+
+</div>
+<script>
+  // Toggles, so there is something to click that is not navigation.
+  document.querySelectorAll('.toggle').forEach(function (t) {
+    t.addEventListener('click', function () { t.classList.toggle('on'); });
+  });
+</script>
+</body>
+</html>

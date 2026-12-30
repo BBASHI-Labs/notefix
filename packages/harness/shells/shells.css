@@ -1,0 +1,751 @@
+/* ============================================================================
+   Device shells, a phone, a tablet and a browser, around one iframe.
+
+   ONE STRUCTURE, THREE APPEARANCES, driven by `data-kind` on the root. The
+   obvious build would be three chunks of markup swapped in and out, and it is
+   wrong for a reason that only shows up once you try it: moving an <iframe> in
+   the DOM RELOADS IT. Switching device would throw away wherever the reviewer
+   had navigated to and whatever they had scrolled past, every time. Here the
+   iframe never moves; only the chrome around it changes.
+
+   Sizes come in as custom properties, so a shell is a shape and the harness
+   owns the numbers:
+
+     --dv-w        the screen's width
+     --dv-h        the screen's height
+     --dv-status   how much of it the status bar takes, and therefore how far
+                   the app is inset below it. 0 for the browser, whose chrome
+                   is a band ABOVE the canvas rather than an overlay on it.
+
+   The canvas, the box the layer measures everything against, is always
+   `.dv-view`, whichever shell is on.
+   ========================================================================== */
+
+.dv {
+  position: relative;
+  box-sizing: border-box;
+  background: linear-gradient(160deg, #4a4f56 0%, #23272c 22%, #1a1d21 50%, #23272c 78%, #4a4f56 100%);
+  box-shadow: 0 40px 90px -40px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+}
+.dv * { box-sizing: border-box; }
+
+.dv-screen {
+  position: relative;
+  width: var(--dv-w); height: var(--dv-h);
+  overflow: hidden;
+  background: var(--dv-paper, #F6F7F9);
+}
+
+/* The canvas. The iframe fills it exactly, and the layer's pins and ink are
+   placed against this box, so its rectangle IS the app's coordinate space. */
+.dv-view { position: absolute; inset: var(--dv-status, 0px) 0 0 0; }
+.dv-view iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+.dv-veil {
+  position: absolute; inset: 0; z-index: 9;
+  display: grid; place-items: center;
+  background: var(--dv-paper, #F6F7F9); color: #8A8A8A;
+  font: 500 13px Inter, system-ui, sans-serif;
+  transition: opacity .3s ease;
+}
+.dv-veil.gone { opacity: 0; pointer-events: none; }
+
+/* ---- Status bar (phone and tablet) --------------------------------------
+   Transparent on purpose, so it reads as part of the app rather than a band
+   stuck above it. It exists because a native app's safe-area insets resolve to
+   0 in a browser: left alone the app draws its header at y=8 and the island
+   lands on top of it. Giving it the room a real status bar takes is what a
+   phone does, and it costs the prototype nothing. */
+.dv-status {
+  position: absolute; top: 0; left: 0; right: 0;
+  height: var(--dv-status);
+  display: flex; align-items: center; justify-content: space-between;
+  color: var(--dv-status-ink, #0B0B0C);
+  font: 600 15px/1 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: .2px;
+  z-index: 8; pointer-events: none; user-select: none;
+}
+.dv-status .ic { display: flex; align-items: center; gap: 6px; }
+.dv-status svg { display: block; }
+
+.dv-island, .dv-cam, .dv-chrome { display: none; }
+
+/* ---- Phone --------------------------------------------------------------- */
+
+.dv[data-kind="phone"] { border-radius: 56px; padding: 12px; }
+.dv[data-kind="phone"] .dv-screen { border-radius: 44px; }
+.dv[data-kind="phone"] .dv-status { padding: 0 20px 0 30px; }
+
+.dv[data-kind="phone"] .dv-island {
+  display: block;
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  width: 122px; height: 31px; border-radius: 999px;
+  background: #000; z-index: 9; pointer-events: none;
+}
+/* The lens. Barely visible, which is exactly how it reads on the handset. */
+.dv[data-kind="phone"] .dv-island::after {
+  content: ''; position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+  width: 11px; height: 11px; border-radius: 50%;
+  background: #101013; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07);
+}
+
+/* ---- Tablet --------------------------------------------------------------
+   A uniform bezel and a camera on it, rather than a notch cut into the screen.
+   That is the actual difference between the two objects, and getting it wrong
+   is what makes a "tablet" read as a big phone. */
+
+.dv[data-kind="tablet"] { border-radius: 34px; padding: 15px; }
+.dv[data-kind="tablet"] .dv-screen { border-radius: 20px; }
+.dv[data-kind="tablet"] .dv-status {
+  padding: 0 26px;
+  font-size: 13.5px;
+}
+.dv[data-kind="tablet"] .dv-cam {
+  display: block;
+  position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #0c0e10;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), 0 0 3px rgba(0,0,0,.6);
+}
+
+/* ---- Browser -------------------------------------------------------------- */
+
+.dv[data-kind="desktop"] {
+  border-radius: 12px; padding: 0; overflow: hidden;
+  background: #2B2F36;
+}
+.dv[data-kind="desktop"] .dv-screen { border-radius: 0; }
+.dv[data-kind="desktop"] .dv-chrome { display: block; background: #23272E; user-select: none; }
+
+.dv-bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.dv-lights { display: flex; gap: 7px; margin-right: 8px; }
+.dv-lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+.dv-lights i:nth-child(1) { background: #FF5F57; }
+.dv-lights i:nth-child(2) { background: #FEBC2E; }
+.dv-lights i:nth-child(3) { background: #28C840; }
+
+.dv-tab {
+  height: 28px; max-width: 240px; align-self: flex-end;
+  display: flex; align-items: center; gap: 7px; padding: 0 12px;
+  background: #2B2F36; border-radius: 8px 8px 0 0;
+  font: 500 12px/1 Inter, system-ui, sans-serif; color: #C9CDD2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dv-fav { width: 12px; height: 12px; border-radius: 3px; flex: none;
+          background: var(--dv-accent, linear-gradient(150deg, #9B7BFF, #6339E8)); }
+
+.dv-addr { height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #2B2F36; }
+.dv-nav { display: flex; gap: 3px; }
+.dv-nav button {
+  width: 26px; height: 26px; border: 0; border-radius: 7px;
+  background: transparent; color: #8B9096; cursor: pointer;
+  display: grid; place-items: center;
+}
+.dv-nav button:hover { background: #353A42; color: #fff; }
+.dv-nav svg { width: 15px; height: 15px; }
+
+.dv-url {
+  flex: 1; height: 30px; border-radius: 8px; background: #1B1F25;
+  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  font: 400 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: #9AA3AE;
+  overflow: hidden; white-space: nowrap;
+}
+.dv-url .lock { color: #5E6773; flex: none; display: grid; place-items: center; }
+.dv-url .lock svg { width: 12px; height: 12px; }
+/* The live size, in the chrome rather than the page: it belongs to the window
+   being simulated, and this is where a reviewer looks for it. */
+.dv-url .wh {
+  margin-left: auto; flex: none;
+  font: 600 11px/1 Inter, system-ui, sans-serif; color: #6D7783;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Full screen -----------------------------------------------------------
+   A desktop web app IS the window. Putting it in a drawn browser and scaling
+   that to fit means reviewing a 1440 layout at 60% of a laptop screen, which is
+   not reviewing it. So `fill` drops the frame entirely: no bezel, no chrome, no
+   radius, no shadow, no margin. The canvas is whatever the window gives it, at
+   1:1, and the cards float over it. */
+.dv[data-fill="1"] {
+  border-radius: 0; padding: 0; box-shadow: none; background: none;
+}
+.dv[data-fill="1"] .dv-chrome { display: none; }
+.dv[data-fill="1"] .dv-screen { border-radius: 0; }
+
+/* No status bar either. A browser has none, and at --dv-status: 0 the strip had
+   no HEIGHT but its contents still painted, a ghost clock and a signal meter
+   sitting over the top of the app. */
+.dv[data-kind="desktop"] .dv-status,
+.dv[data-fill="1"]       .dv-status { display: none; }
+
+/* ============================================================================
+   The rail, a toolbar that lives on the right edge and gets out of the way.
+
+   Every device mode leaves the right of the screen free: a phone is 390px in
+   the middle of a desk display, a tablet not much more, and a desktop canvas
+   fills the window and has nowhere to put a toolbar that is not on top of it.
+   So there is one answer for all three rather than a top bar for some and a
+   floating panel for others.
+
+   It parks off the edge behind a handle and slides out when reached for. Pin it
+   and it stays. Arming a note takes it away entirely, handle included, and
+   deaf to clicks while it goes, because a click aimed at the prototype must not
+   be caught by a toolbar still on its way out.
+   ========================================================================== */
+
+/* 56px OF ICONS, NOT 212px OF WORDS.
+
+   It was a column of labelled buttons, "Add note", "All notes", "Reset demo",
+   a segmented device switcher with sizes on it, the reviewer's name, which
+   made the toolbar the second largest thing on the screen after the prototype
+   it exists to annotate, and that is the wrong order. Every label in it was
+   read once and thereafter recognised by its shape, so the shapes are what is
+   left: one 40px square per tool, and a tooltip beside it for the words. */
+.sn-rail {
+  position: fixed; z-index: 90;          /* above the layer's drawer, which is 80 */
+  right: 0; top: 50%;
+  width: 56px; max-width: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px;
+  /* No overflow here. The handle is a pseudo-element sitting OUTSIDE this box,
+     and `overflow: auto` clips it, leaving a toolbar that is parked off the
+     edge with nothing left on screen to reach for. */
+  /* Glass, like the panel: it sits ON the prototype and letting a little of the
+     work through is what keeps it reading as something laid over the thing
+     rather than a second application covering it. */
+  background: rgba(18,21,25,.78);
+  backdrop-filter: blur(22px) saturate(1.15);
+  border: 1.5px solid var(--shell-line, #2C3238); border-right: 0;
+  border-radius: 18px 0 0 18px;
+  box-shadow: -18px 0 44px -20px rgba(0,0,0,.9);
+  transform: translate(100%, -50%);
+  /* Slower, and on a curve that decelerates into place instead of stopping
+     dead. It is a panel the width of a thumb crossing its own width, at 240ms
+     on a symmetric curve that is a flicker, not a movement.
+
+     HOVER INTENT, and the same numbers as notefix-embed.css, which has to
+     keep in step with this file. A transition takes its timing from the state
+     it is going TO: parking waits 400ms, so a pointer that slips a few pixels
+     off does not lose the toolbar mid-reach, and coming out waits 90ms (below),
+     so a pointer crossing the edge on its way elsewhere does not throw one in
+     its path. The shadow goes only once the rail has finished parking. */
+  transition: transform .42s cubic-bezier(.22,1,.36,1) .4s,
+              right .42s cubic-bezier(.22,1,.36,1), left .42s cubic-bezier(.22,1,.36,1),
+              top .42s cubic-bezier(.22,1,.36,1), bottom .42s cubic-bezier(.22,1,.36,1),
+              box-shadow 0s linear .82s;
+}
+.sn-rail:hover,
+.sn-rail.pinned,
+/* `:has(:focus-visible)`, NOT `:focus-within`. Clicking a button in the rail
+   leaves the focus on it, and `:focus-within` then holds the rail open forever
+, press All notes once and auto-hide never fires again. `:focus-visible`
+   fires for keyboard focus and for text fields, which is exactly who needs the
+   rail to stay put, and not for a mouse click, which does not. */
+.sn-rail:has(:focus-visible) {
+  transform: translate(0, -50%);
+  transition: transform .34s cubic-bezier(.22,1,.36,1) .09s,
+              right .42s cubic-bezier(.22,1,.36,1), left .42s cubic-bezier(.22,1,.36,1),
+              top .42s cubic-bezier(.22,1,.36,1), bottom .42s cubic-bezier(.22,1,.36,1),
+              box-shadow 0s;
+}
+
+/* Parked, it casts no shadow. Its shadow does not leave the screen with it,
+   and a grey band down the edge of the page is what a scrollbar looks like,
+   right where the handle is. Written against every out state, so it outranks
+   the per-edge and light-theme shadows below without a line for each. */
+.sn-rail:not(:hover):not(.pinned):not(:has(:focus-visible)) { box-shadow: none; }
+
+/* All notes is open.
+
+   The drawer and the rail are two different things and they hide on two
+   different rules: the drawer stays until it is asked to go, the rail still
+   auto-hides. Opening one must not pin the other open.
+
+   So the drawer only changes where the rail's home IS, beside it rather than
+   at the screen edge, because being above it in the stack (90 against 80) is
+   not a licence to cover its filters. Whether the rail is out at that home, or
+   parked, is still its own business. */
+body:has(.rv-drawer.open) .sn-rail { right: min(380px, 92vw); }
+/* All notes along the bottom: the rail moves up into the space left above it,
+   rather than standing over the notes. */
+html[data-sn-panel="bottom"] body:has(.rv-drawer.open) .sn-rail {
+  top: calc((100vh - var(--rv-sheet-h)) / 2);
+}
+
+/* Parked, with the drawer open, it would otherwise sit ON the drawer, it is
+   the higher layer. Dropping it under the drawer for exactly as long as it is
+   hidden is what makes auto-hide still mean hidden. Its handle is outside the
+   drawer's edge, so there is still something to reach for. */
+body:has(.rv-drawer.open) .sn-rail:not(:hover):not(:has(:focus-visible)):not(.pinned) {
+  z-index: 75;                 /* under the drawer's 80, over the layer's own */
+}
+
+/* The handle, in two parts: a reach area you cannot see and a mark you can.
+
+   ::before is 34px of invisible hit area outside the rail, so that reaching for
+   the toolbar IS hovering it, no second listener, no timers. ::after is all
+   that is drawn: a 5px amber bar with rounded ends. The old handle was a 31px
+   dark tab with a grey grip in it, which is a second panel hanging off the side
+   of the first one for the sole purpose of being grabbed. */
+.sn-rail::before {
+  content: '';
+  position: absolute; z-index: -1;
+  left: -44px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: max(100%, 140px);
+}
+/* Not a hairline flush with the edge, which is exactly what a scrollbar looks
+   like, but a thicker pill set in from it, with a soft ring so it reads on a
+   light backdrop and a dark one alike. Same as the embed's. */
+.sn-rail::after {
+  content: '';
+  position: absolute; left: -20px; top: 50%; transform: translateY(-50%);
+  width: 8px; height: 76px; border-radius: 99px;
+  background: var(--rv-accent, #E9A13B);
+  box-shadow: 0 0 0 1.5px rgba(22,25,30,.18), 0 4px 12px -4px rgba(0,0,0,.3);
+  opacity: .95;
+  transition: opacity .2s ease .4s;
+}
+/* Reached for, and therefore out: the bar has done its job and gets out of the
+   way rather than sitting on the prototype beside a toolbar that is already
+   open. It comes back when the rail parks. */
+.sn-rail:hover::after,
+.sn-rail:has(:focus-visible)::after { opacity: 0; transition-delay: 0s; }
+/* Pinned, there is nothing to reach for: the toolbar is already out and staying
+   there. A bar advertising that would be a mark sitting on the prototype for no
+   reason, and with All notes open the rail moves inboard, which would put it
+   in the middle of the screen. */
+.sn-rail.pinned::after { opacity: 0; }
+.sn-rail.pinned::before { display: none; }
+
+body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned) {
+  transform: translate(100%, -50%);
+  transition-delay: 0s;
+  pointer-events: none;
+}
+body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned)::before,
+body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned)::after { display: none; }
+
+/* The host's own buttons become squares too. `font-size: 0` is what takes the
+   labels off them: they are bare text nodes next to an <svg>, with nothing to
+   hang a `display: none` on, and the alternative is every host rewriting its
+   own markup to be rail-shaped. The words are not lost, they are the tooltip,
+   and they are still the accessible name. */
+.sn-rail .masthead-top { display: none; }
+.sn-rail .controls { flex-direction: column; align-items: center; gap: 2px; min-height: 0; }
+.sn-rail .btn {
+  width: 40px; height: 40px; padding: 0; flex: none;
+  justify-content: center;
+  background: transparent; border-color: transparent;
+  border-radius: 12px;
+  color: var(--shell-muted, #8B9096);
+  transition: background .18s cubic-bezier(.22,1,.36,1),
+              color .18s cubic-bezier(.22,1,.36,1),
+              transform .12s cubic-bezier(.22,1,.36,1);
+}
+.sn-rail .btn:hover { background: rgba(255,255,255,.07); border-color: transparent; color: #fff; }
+
+/* THE LABEL IS HIDDEN, NOT SHRUNK.
+
+   This was `font-size: 0` on the button, which is the usual trick and is wrong
+   here in a way that only shows up on someone else's machine: a browser with a
+   minimum font size set, an accessibility preference, and a common one,
+   clamps 0 back up to 9 or 12px. The label then reappears inside a 34px square
+   and the icon, a flex item with the default `flex-shrink: 1`, is squeezed to
+   nothing to make room for it. Blank buttons, on exactly the machines whose
+   owner most needed the label.
+
+   So the words go in a span that is properly hidden, and every icon is
+   `flex: none` so that nothing can take its width away again. */
+.sn-rail .sn-label { display: none; }
+.sn-rail svg { flex: none; }
+/* The layer's armed state still wins. `.rv-btn.rv-armed` and `.sn-rail .btn`
+   are the same specificity and this file loads second, so without saying so
+   here the rail would quietly paint over the one button on the page that has to
+   be unmistakable, the one saying the next click leaves a mark. */
+.sn-rail .btn.rv-armed,
+.sn-rail .btn.rv-armed:hover {
+  background: var(--rv-accent, #E9A13B);
+  border-color: var(--rv-accent, #E9A13B);
+  color: var(--rv-accent-ink, #2A1B06);
+}
+.sn-rail .btn:active { transform: scale(.94); }
+.sn-rail .btn svg { width: 18px; height: 18px; flex: none; }
+
+/* The device switcher: three squares in a sunken well, so it still reads as one
+   control with one of them chosen rather than as three more buttons. */
+.sn-rail .devices {
+  flex-direction: column; align-items: center; height: auto;
+  gap: 2px; padding: 3px; border-radius: 13px;
+  background: rgba(0,0,0,.28); border-color: transparent;
+}
+.sn-rail .devices button {
+  width: 34px; height: 34px; padding: 0;
+  justify-content: center; border-radius: 10px;
+  transition: background .18s cubic-bezier(.22,1,.36,1), color .18s cubic-bezier(.22,1,.36,1);
+}
+.sn-rail .devices svg { width: 17px; height: 17px; flex: none; opacity: 1; }
+
+/* A hairline between groups, the host's own separator, matching the layer's. */
+.sn-sep {
+  width: 22px; height: 1px; flex: none;
+  margin: 4px auto;
+  background: var(--shell-line, #2C3238);
+}
+
+/* Auto-hide on or off. A square like the rest, but quieter: it is a preference,
+   not a tool, so it sits at the top and only colours in when it is on. */
+.sn-pin {
+  width: 32px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 9px; cursor: pointer;
+  background: transparent; color: var(--shell-muted, #8B9096);
+  transition: background .18s cubic-bezier(.22,1,.36,1), color .18s cubic-bezier(.22,1,.36,1);
+}
+.sn-pin:hover { color: #fff; background: rgba(255,255,255,.06); }
+.sn-pin svg { width: 14px; height: 14px; flex: none; }
+.sn-pin[aria-pressed="true"] { color: var(--rv-accent, #E9A13B); }
+
+/* The rail's tooltips are drawn by the layer: one floating element on <body>,
+   see notefix.css. Anything here with `data-tip` gets one. */
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-rail, .sn-rail::after, .sn-rail .btn, .sn-pin { transition: none; }
+}
+
+
+/* ============================================================================
+   WHERE THE TOOLBAR IS DOCKED, AND WHAT THE PAGE LOOKS LIKE
+
+   Four attributes on <html>, written by notefix.js when the reviewer changes a
+   setting, read here. The layer never touches the page's background or this
+   rail's position, it stores a preference and stamps a name, and the harness
+   decides what that name looks like. A host that wants a fifth backdrop adds a
+   rule below and tells the layer nothing.
+
+     data-sn-rail   top | right | bottom | left     where this rail lives
+     data-sn-panel  left | right | bottom           where All notes lives
+     data-sn-theme  dark | light
+     data-sn-bg     a backdrop name
+   ========================================================================== */
+
+/* ---- The rail on the left ------------------------------------------------- */
+html[data-sn-rail="left"] .sn-rail {
+  right: auto; left: 0;
+  border-right: 1.5px solid var(--shell-line, #2C3238); border-left: 0;
+  border-radius: 0 18px 18px 0;
+  box-shadow: 18px 0 44px -20px rgba(0,0,0,.9);
+  transform: translate(-100%, -50%);
+}
+html[data-sn-rail="left"] .sn-rail:hover,
+html[data-sn-rail="left"] .sn-rail.pinned,
+html[data-sn-rail="left"] .sn-rail:has(:focus-visible) { transform: translate(0, -50%); }
+html[data-sn-rail="left"] .sn-rail::before { left: auto; right: -44px; }
+html[data-sn-rail="left"] .sn-rail::after  { left: auto; right: -20px; }
+html[data-sn-rail="left"] body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned) {
+  transform: translate(-100%, -50%);
+}
+html[data-sn-rail="top"] body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned) {
+  transform: translate(-50%, -100%);
+}
+html[data-sn-rail="bottom"] body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned) {
+  transform: translate(-50%, 100%);
+}
+
+/* ---- The rail along the top or the bottom --------------------------------- */
+/*
+   A column laid on its side: same buttons, same order, `flex-direction: row`.
+   The handle turns with it, and so does the separator, a 1px hairline 22px
+   wide is a line ACROSS a column and a line ALONG a row, which is no line at
+   all, so it swaps axis too.
+*/
+html[data-sn-rail="top"] .sn-rail,
+html[data-sn-rail="bottom"] .sn-rail {
+  right: auto; left: 50%; top: auto; bottom: auto;
+  width: auto; max-width: 96vw;
+  flex-direction: row;
+  padding: 8px;
+}
+html[data-sn-rail="top"] .sn-rail {
+  top: 0;
+  border-radius: 0 0 18px 18px;
+  border-top: 0; border-left: 1.5px solid var(--shell-line, #2C3238);
+  box-shadow: 0 18px 44px -20px rgba(0,0,0,.9);
+  transform: translate(-50%, -100%);
+}
+html[data-sn-rail="bottom"] .sn-rail {
+  bottom: 0;
+  border-radius: 18px 18px 0 0;
+  border-bottom: 0; border-left: 1.5px solid var(--shell-line, #2C3238);
+  box-shadow: 0 -18px 44px -20px rgba(0,0,0,.9);
+  transform: translate(-50%, 100%);
+}
+html[data-sn-rail="top"] .sn-rail:hover,
+html[data-sn-rail="top"] .sn-rail.pinned,
+html[data-sn-rail="top"] .sn-rail:has(:focus-visible),
+html[data-sn-rail="bottom"] .sn-rail:hover,
+html[data-sn-rail="bottom"] .sn-rail.pinned,
+html[data-sn-rail="bottom"] .sn-rail:has(:focus-visible) { transform: translate(-50%, 0); }
+
+html[data-sn-rail="top"] .sn-rail .controls,
+html[data-sn-rail="bottom"] .sn-rail .controls { flex-direction: row; }
+html[data-sn-rail="top"] .sn-rail .devices,
+html[data-sn-rail="bottom"] .sn-rail .devices { flex-direction: row; }
+html[data-sn-rail="top"] .sn-sep,
+html[data-sn-rail="bottom"] .sn-sep,
+html[data-sn-rail="top"] .rv-sep,
+html[data-sn-rail="bottom"] .rv-sep { width: 1px; height: 22px; margin: auto 4px; }
+
+/* The handle runs along the edge instead of down it. */
+html[data-sn-rail="top"] .sn-rail::before,
+html[data-sn-rail="bottom"] .sn-rail::before {
+  left: 50%; right: auto; width: max(100%, 140px); height: 44px;
+  transform: translateX(-50%);
+}
+html[data-sn-rail="top"] .sn-rail::before { top: auto; bottom: -44px; }
+html[data-sn-rail="bottom"] .sn-rail::before { top: -44px; bottom: auto; }
+html[data-sn-rail="top"] .sn-rail::after,
+html[data-sn-rail="bottom"] .sn-rail::after {
+  left: 50%; right: auto; width: 76px; height: 8px;
+  transform: translateX(-50%);
+}
+html[data-sn-rail="top"] .sn-rail::after { top: auto; bottom: -20px; }
+html[data-sn-rail="bottom"] .sn-rail::after { top: -20px; bottom: auto; }
+
+
+/* ---- Rail and panel on the same edge --------------------------------------
+   The rail stands beside the panel rather than on it, but only when they are
+   actually on the same side. Docked apart they have nothing to say to each
+   other, which is the point of being able to dock them apart. */
+html[data-sn-rail="right"][data-sn-panel="right"] body:has(.rv-drawer.open) .sn-rail {
+  right: min(380px, 92vw);
+}
+html[data-sn-rail="left"][data-sn-panel="left"] body:has(.rv-drawer.open) .sn-rail {
+  left: min(380px, 92vw);
+}
+html[data-sn-rail="bottom"][data-sn-panel="bottom"] body:has(.rv-drawer.open) .sn-rail {
+  bottom: var(--rv-sheet-h);
+}
+/* The lift above is for a rail down the right or the left. A rail along the
+   top or bottom keeps its own top. */
+html[data-sn-rail="top"][data-sn-panel="bottom"] body:has(.rv-drawer.open) .sn-rail { top: 0; }
+html[data-sn-rail="bottom"][data-sn-panel="bottom"] body:has(.rv-drawer.open) .sn-rail { top: auto; }
+/* The original rule assumed "right", and now says so. */
+html[data-sn-rail="left"] body:has(.rv-drawer.open) .sn-rail,
+html[data-sn-rail="top"] body:has(.rv-drawer.open) .sn-rail,
+html[data-sn-rail="bottom"] body:has(.rv-drawer.open) .sn-rail { right: auto; }
+
+/* ---- Light ---------------------------------------------------------------- */
+html[data-sn-theme="light"] .sn-rail {
+  background: rgba(255,255,255,.78);
+  border-color: #D8DBE0;
+  box-shadow: -18px 0 44px -22px rgba(30,35,45,.35);
+}
+html[data-sn-theme="light"] .sn-rail .btn,
+html[data-sn-theme="light"] .sn-pin { color: #5A6472; }
+html[data-sn-theme="light"] .sn-rail .btn:hover,
+html[data-sn-theme="light"] .sn-pin:hover { background: rgba(20,25,35,.06); color: #1B2029; }
+html[data-sn-theme="light"] .sn-rail .devices { background: rgba(20,25,35,.07); }
+html[data-sn-theme="light"] .sn-sep { background: #D8DBE0; }
+/* ---- Backdrops ------------------------------------------------------------
+   The page behind everything. `default` is whatever the frame itself drew, so
+   it is not listed: choosing it simply means no rule here applies. */
+html[data-sn-bg="graphite"] body {
+  background: #14171B;
+  background-image: none;
+}
+html[data-sn-bg="ink"] body {
+  background: #0C1220;
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #1b2b4a 0%, rgba(27,43,74,0) 62%),
+    radial-gradient(80% 50% at 50% 105%, #10203f 0%, rgba(16,32,63,0) 70%);
+}
+html[data-sn-bg="dusk"] body {
+  background: #17121F;
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #3a2757 0%, rgba(58,39,87,0) 60%),
+    radial-gradient(80% 55% at 50% 105%, #4a1f3d 0%, rgba(74,31,61,0) 70%);
+}
+html[data-sn-bg="moss"] body {
+  background: #0C1A15;
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #17392c 0%, rgba(23,57,44,0) 60%),
+    radial-gradient(80% 55% at 50% 105%, #123a30 0%, rgba(18,58,48,0) 70%);
+}
+html[data-sn-bg="amber"] body {
+  background: #1C1209;
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #4a2f13 0%, rgba(74,47,19,0) 60%),
+    radial-gradient(80% 55% at 50% 105%, #532c0f 0%, rgba(83,44,15,0) 70%);
+}
+html[data-sn-bg="rust"] body {
+  background: #1D0F0E;
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #4d1f1c 0%, rgba(77,31,28,0) 60%),
+    radial-gradient(80% 55% at 50% 105%, #55201a 0%, rgba(85,32,26,0) 70%);
+}
+/* Not a preset: one colour from the reviewer, and the gradient is built out of
+   it, notefix.js writes `--sn-bg-own`. */
+html[data-sn-bg="custom"] body {
+  background: var(--sn-bg-own, #2B3A55);
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 60%),
+    radial-gradient(80% 55% at 50% 105%, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 70%);
+}
+html[data-sn-bg="paper"] body {
+  background: #E9EBEE;
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #ffffff 0%, rgba(255,255,255,0) 62%),
+    radial-gradient(80% 50% at 50% 105%, #dfe3e8 0%, rgba(223,227,232,0) 70%);
+  color: #2B3038;
+}
+/* A pale page needs the device's drop shadow back off it, or the phone looks
+   like it is lying on a bruise. */
+html[data-sn-bg="paper"] .dv {
+  box-shadow: 0 30px 70px -34px rgba(30,40,60,.45), 0 0 0 1px rgba(20,25,35,.08);
+}
+
+/* ============================================================================
+   THE RAIL ON A PHONE
+
+   Last in the file on purpose. Everything above docks the rail by attribute,
+   `html[data-sn-rail="bottom"] .sn-rail`, which an element and an attribute
+   make exactly as specific as two classes; matching that weight and coming
+   after it is what lets the phone have the last word.
+
+   And it only has a few words to say, because notefix.js stamps the dock as
+   `bottom` on a phone and the rules above already know what that means. What
+   is left is the one thing a phone cannot do and the two things it does not
+   need.
+
+   PARKING IS A POINTER IDEA. The rail hides off the edge and comes back when
+   it is reached for, and reaching is something only a cursor does: it crosses
+   the screen, so there is a moment on the way that means "coming over here". A
+   thumb has no way over. It arrives. Left as it was, the whole toolbar sat
+   56px off the edge of every phone and the only way to see it was to tap where
+   it was not.
+   ========================================================================== */
+html.rv-phone .sn-rail {
+  left: 0; right: 0; top: auto;
+  /* THE SHEET'S SIZE AND THE SHEET'S TRAVEL ARE TWO DIFFERENT MOVEMENTS, and
+     the bar has to answer them differently, because for most of a phone's life
+     it is that sheet's top edge.
+
+     SIZE is instant. The panel is three heights - the list, one note, Settings
+     - and it changes between them by changing `height`, with no animation, so
+     the bar has to land on the new edge in the same frame. That is `bottom`,
+     which is deliberately not in the transition list below.
+
+     TRAVEL is animated. The panel arrives and leaves by sliding a transform,
+     so the bar slides by the same transform on the same curve for the same
+     duration. --sn-dock is how far DOWN from that edge the bar is sitting: the
+     whole sheet while it is away, which puts the bar back on the bottom of the
+     screen, and nothing once it is here.
+
+     Doing the travel with `bottom` instead was most of what read as the
+     interface jumping about: the bar was at its destination on the first frame
+     and hung in the air for the 380ms the sheet took to climb up to it. */
+  --sn-dock: var(--rv-sheet-now, 0px);
+  bottom: calc(var(--rv-sheet-now, 0px) + var(--rv-kb, 0px));
+  width: auto; max-width: none;
+  justify-content: center;
+  gap: 4px;
+  /* Across the screen rather than a pill in the middle of it: at this width a
+     centred bar is the width of the screen anyway, and a phone's bottom edge
+     is where the browser's own chrome is, so a gap under it is a gap with
+     Safari in it. */
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  /* The layer's own glass, not the rail's usual slightly darker mix. With All
+     notes open this bar is the top of that sheet (below), and two panels a
+     few per cent apart in a stack look like a mistake rather than a choice. */
+  background: var(--rv-panel, rgba(23,27,32,.86));
+  backdrop-filter: var(--rv-blur, blur(22px) saturate(1.15));
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  transform: translateY(var(--sn-dock));
+  box-shadow: 0 -18px 44px -24px rgba(0,0,0,.9);
+  /* The panel's own curve and the panel's own duration (.rv-drawer in
+     notefix.css). Two halves of one object cannot travel at different speeds.
+
+     COMING BACK WAITS. Going away is immediate, the rules below say so; the
+     return is held until the sheet has finished sliding down, or the bar is
+     back on the bottom of the screen while the note is still descending over
+     it and you see two stacked panels for a fifth of a second. */
+  transition: transform .38s var(--rv-ease, cubic-bezier(.22,1,.36,1)),
+              opacity .16s linear .26s;
+}
+html.rv-phone.rv-keys .sn-rail { padding-bottom: 8px; }
+/* Every way it used to come and go, undone in one place, so that a hover a
+   touch browser invents for itself does not start it sliding. They restate the
+   dock rather than cancelling it to `none`: these outrank the base rule, and a
+   bar that answered a hover by forgetting where the sheet was would jump to
+   the bottom of the screen and stay there. */
+html.rv-phone .sn-rail:hover,
+html.rv-phone .sn-rail.pinned,
+html.rv-phone .sn-rail:has(:focus-visible) {
+  transform: translateY(var(--sn-dock));
+  transition: transform .38s var(--rv-ease, cubic-bezier(.22,1,.36,1)),
+              opacity .16s linear .26s;
+}
+html.rv-phone .sn-rail:not(:hover):not(.pinned):not(:has(:focus-visible)) {
+  box-shadow: 0 -18px 44px -24px rgba(0,0,0,.9);
+}
+/* The handle and its reach area: nothing to reach for when it never left. */
+html.rv-phone .sn-rail::before,
+html.rv-phone .sn-rail::after { display: none; }
+
+/* All notes open: the bar is the top of the sheet. It keeps its rounded top
+   and the sheet below it is square, so the two read as one panel with a row of
+   tools across it, divided by a hairline rather than by a gap.
+
+   Here, the bar is ON that edge: nothing left to dock by. The only thing this
+   changes is --sn-dock, so there is no second declaration of `transform` to
+   lose a specificity argument with. */
+html.rv-phone[data-sn-rail][data-sn-panel] body:has(.rv-drawer.open) .sn-rail,
+html.rv-phone body:has(.rv-drawer.open) .sn-rail {
+  left: 0; right: 0;
+  --sn-dock: 0px;
+  /* Said AGAIN here, and not left to the base phone rule, because the bottom
+     dock's own `bottom: var(--rv-sheet-h)` is written against two attributes
+     and outweighs it. The two agree for the list, which is exactly --rv-sheet-h
+     tall, and disagree for the two panels that are not: one note, and Settings.
+     Those are the whole reason --rv-sheet-now is measured at all. */
+  bottom: calc(var(--rv-sheet-now, 0px) + var(--rv-kb, 0px));
+  border-bottom: 1.5px solid var(--shell-line, #2C3238);
+  padding-bottom: 8px;
+}
+
+/* WRITING A NOTE. The panel is that note and nothing else, and these are the
+   tools for the page behind it: pin, draw, hide, list. None of them is what
+   somebody halfway through a sentence wants.
+
+   It FADES where it stands rather than sliding away. Sliding meant travelling
+   the height of the sheet it was sitting on, so asking for one note while the
+   list was open sent the bar sweeping down across the whole screen. Nothing
+   needs to move for a thing to stop being there. */
+html.rv-phone[data-sn-rail][data-sn-panel] body:has(.rv-drawer.rv-one) .sn-rail,
+html.rv-phone body:has(.rv-drawer.rv-one) .sn-rail {
+  opacity: 0;
+  transition-delay: 0s;
+  pointer-events: none;
+}
+
+/* Out of the way of the tap that is about to leave a mark. */
+html.rv-phone body:has(.rv-pin-layer.arming) .sn-rail,
+html.rv-phone body:has(.rv-pin-layer.arming) .sn-rail:not(.pinned) {
+  opacity: 0;
+  transition-delay: 0s;
+  pointer-events: none;
+}
+
+/* WHAT A PHONE DOES NOT GET. Auto-hide is a preference about a behaviour that
+   is gone. The device switcher offers to review a 1280px desktop layout inside
+   a 390px phone, which is not reviewing it. Both would also be four more
+   targets on a bar that has to fit across the screen. */
+html.rv-phone .sn-rail .sn-pin,
+html.rv-phone .sn-rail .devices,
+html.rv-phone .sn-rail .sn-sep,
+html.rv-phone .sn-rail .rv-sep { display: none; }
+
+/* A fingertip is not a cursor. */
+html.rv-phone .sn-rail .btn { width: 46px; height: 44px; }
+html.rv-phone .sn-rail .btn svg { width: 20px; height: 20px; }

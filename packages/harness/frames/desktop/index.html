@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas, Notefix (any device)</title>
+
+<!-- Absolute, because this page is served from /desktop/. See the note in the
+     mobile frame: neither demo declared a mark, so the tab fell back to a
+     missing /favicon.ico and showed a grey letter. -->
+<link rel="icon" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="/notefix/notefix.css">
+<link rel="stylesheet" href="/shells/shells.css">
+
+<style>
+/* ============================================================================
+   The device frame.
+
+   One responsive prototype, shown in a phone, a tablet or a browser, with the
+   layer over whichever is on. The chrome itself is in /shells, shared with the
+   phone-only frame so there is exactly one drawing of a phone in this repo.
+
+   What is here is the part that is not chrome:
+
+     A PHONE IS ONE CANVAS. A WEB APP IS A DIFFERENT LAYOUT AT EVERY WIDTH.
+
+   The layer stores a mark as a fraction of the app's canvas, which is exactly
+   right for a phone and not enough here: x = 0.62 is over the right rail on
+   desktop, over the content on tablet, and over something else again on a
+   phone. A note written on one is misleading on another, and silently so.
+
+   So notes are scoped to the device they were written on. The reviewer picks
+   one; notes are stamped with it; a note taken on another device appears in the
+   drawer with a chip rather than on the glass. That is precisely what the
+   layer's `variant` already does for datasets, same screen, different picture,
+   so this frame points the existing mechanism at a second axis rather than
+   inventing one.
+
+   It is a FIRST CUT and it is honest about it. The real answer is probably to
+   anchor marks to the DOM (a stable-ish selector plus an offset within the
+   element, resolved at drop time, falling back to fractions when the element
+   has gone). That is the biggest open design question in the product and it is
+   not attempted here.
+   ========================================================================== */
+
+:root {
+  --shell:       #14171B;
+  --shell-2:     #1D2126;
+  --shell-line:  #2C3238;
+  --shell-text:  #C9CDD2;
+  --shell-muted: #8B9096;
+  --accent:      #6339E8;
+
+  --rv-font: Inter, system-ui, -apple-system, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+
+body {
+  background: var(--shell);
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, #242a32 0%, rgba(36,42,50,0) 60%),
+    radial-gradient(80% 50% at 50% 105%, #251b3d 0%, rgba(37,27,61,0) 70%);
+  color: var(--shell-text);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  display: flex; flex-direction: column; align-items: center;
+  overflow-x: hidden;
+}
+
+/* ---- Masthead ----------------------------------------------------------- */
+/* Two rows, always. The controls used to share the title's row and wrapped onto
+   a second one the moment "Add note" grew into "Click the screen…" and the tool
+   strip appeared. That changes the masthead's height, which moves the stage's
+   top, which is an input to fit(), so arming a note resized and shifted the
+   device under the cursor you were about to click with. */
+/* The masthead IS the rail, shells.css owns its box (fixed, right edge,
+   212px, auto-hiding). Nothing to set here. */
+.masthead-top { display: flex; align-items: center; gap: 16px; }
+.mark {
+  width: 40px; height: 40px; flex: none; border-radius: 11px;
+  background: linear-gradient(145deg, #9B7BFF, #6339E8);
+  color: #fff; font: 700 18px/40px Inter, system-ui, sans-serif; text-align: center;
+}
+.titles { margin-right: auto; }
+.titles h1 { font: 700 19px/1.2 Inter, system-ui, sans-serif; color: #fff; letter-spacing: -.3px; }
+.titles p  { font: 400 12.5px/1.5 Inter, system-ui, sans-serif; color: var(--shell-muted); margin-top: 3px; }
+
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 38px; }
+.rv-slot { display: contents; }
+
+.btn {
+  font: 600 12.5px/1 Inter, system-ui, sans-serif;
+  color: var(--shell-text); background: var(--shell-2);
+  border: 1.5px solid var(--shell-line); border-radius: 11px;
+  padding: 0 14px; height: 38px;
+  display: inline-flex; align-items: center; gap: 7px;
+  text-decoration: none; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.btn:hover { background: #262b31; border-color: #3a424a; color: #fff; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn svg { width: 15px; height: 15px; flex: 0 0 15px; }
+
+/* ---- The device switcher ------------------------------------------------ */
+/* A segmented control rather than a drag handle. A handle lets the reviewer
+   stop anywhere, and a note stamped "taken at 1187px" groups with nothing and
+   can never be reproduced. A short fixed set is the same argument the layer
+   already makes for tags: free values drift and stop being groupable. */
+
+.devices {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--shell-2); border: 1.5px solid var(--shell-line);
+  border-radius: 11px; padding: 3px; height: 38px;
+}
+.devices button {
+  height: 28px; padding: 0 11px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--shell-muted); cursor: pointer;
+  font: 600 12px/1 Inter, system-ui, sans-serif;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.devices button:hover { color: #fff; }
+.devices button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.devices svg { width: 14px; height: 14px; opacity: .85; }
+.devices i { font-style: normal; opacity: .6; font-weight: 500; font-variant-numeric: tabular-nums; }
+.devices button[aria-pressed="true"] i { opacity: .75; }
+
+/* ---- Stage -------------------------------------------------------------- */
+
+.stage { position: relative; width: 100%; display: flex; justify-content: center; }
+/* CENTRE, not top.
+
+   A transform does not change layout size, so the stage's flex centring centres
+   the UNSCALED box, a 1224px tablet in a 791px stage hangs 216px off the top.
+   Scaling from `top center` then keeps the visual content pinned to that
+   negative top and the device is cut off at the browser's edge. Scaling about
+   the same centre the flex used lands it where the centring meant. */
+.scaler { transform-origin: center center; }
+
+.note {
+  max-width: 820px; padding: 18px 20px 26px;
+  font: 400 12.5px/1.6 Inter, system-ui, sans-serif;
+  color: var(--shell-muted); text-align: center; text-wrap: pretty;
+}
+.note strong { color: var(--shell-text); font-weight: 600; }
+.note code {
+  font: 500 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--shell-2); border: 1px solid var(--shell-line);
+  border-radius: 5px; padding: 1px 5px;
+}
+
+@media (max-width: 560px) {
+  .masthead.note { padding-left: 14px; padding-right: 14px; }
+}
+
+/* On a short window the masthead and the caption were costing 239px of 791,
+   nearly a third of the screen spent explaining the screen rather than being
+   it. The controls stay, because they are the tool; the prose goes, because by
+   the time the window is this tight the reviewer has read it. */
+/* The stage IS the viewport, for every device. The rail floats over it (see
+   shells.css), so nothing else needs vertical space, which is what lets a
+   phone be drawn as big as the window allows instead of as big as whatever the
+   masthead left over. */
+body { overflow: hidden; }
+.note { display: none; }
+
+.stage {
+  position: fixed; inset: 0;
+  height: 100vh !important;
+  display: flex; align-items: center; justify-content: center;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="masthead" id="masthead">
+  <div class="masthead-top">
+    <div class="mark">A</div>
+    <div class="titles">
+      <h1>Atlas, walkthrough</h1>
+      <p>Pick a device, then pin a note or draw on it. Notes are stamped with the device they were taken on. One taken elsewhere waits in All notes with a chip.</p>
+    </div>
+  </div>
+  <!-- Icons and tooltips, not labels: see the note at the top of shells.css.
+       The words stay in `data-tip` and in `aria-label`, which is where they are
+       of use, one is the tooltip, the other is what a screen reader says. -->
+  <nav class="controls">
+    <div class="devices" id="devices" role="group" aria-label="Device"></div>
+    <div class="sn-sep"></div>
+    <div class="rv-slot" id="review-slot"></div>
+    <div class="sn-sep"></div>
+    <button class="btn" id="reset" type="button" aria-label="Reset demo"
+            data-tip="Reset demo, back to Overview, notes kept">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.8 3.4v3.9h-3.9"/>
+      </svg>
+      <span class="sn-label">Reset demo</span>
+    </button>
+    <a class="btn" href="/mobile/" aria-label="Kite demo" data-tip="Kite, the phone walkthrough">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="2.5" width="8" height="15" rx="2"/><path d="M9 15.2h2"/>
+      </svg>
+      <span class="sn-label">Kite demo</span>
+    </a>
+  </nav>
+</header>
+
+<div class="stage" id="stage">
+  <div class="scaler" id="scaler"></div>
+</div>
+
+<p class="note">
+  A walkthrough harness, not production code. Notes are shared: they go to this
+  server as well as to this browser. <strong>Marks are scoped to the device they
+  were taken on</strong>, this is a first cut at the responsive problem, not the
+  final answer to it. The prototype in the frame is
+  <code>examples/desktop-app</code>, and it knows nothing about any of this.
+</p>
+
+<script src="/notefix/notefix.js"></script>
+<script src="/shells/shells.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---- The devices --------------------------------------------------------
+     A short fixed set. The ids are stable strings because they are written onto
+     every note as its variant and have to keep meaning the same thing forever:
+     `phone`, not an index into this array.
+
+     The sizes are the real logical ones, an iPhone 14's 390×844, an iPad Pro
+     11"'s 834×1194, and a laptop's 1440×900, because a reviewer checking
+     whether something fits needs the number to be true. */
+  var DEVICES = [
+    { id: 'phone',   kind: 'phone',   label: 'Mobile',  w: 390,  h: 844,  status: 54,
+      icon: '<rect x="6" y="2.5" width="8" height="15" rx="2"/><path d="M9 15.2h2"/>' },
+    { id: 'tablet',  kind: 'tablet',  label: 'Tablet',  w: 834,  h: 1194, status: 40,
+      icon: '<rect x="4.5" y="2.5" width="11" height="15" rx="1.8"/><path d="M9 15.3h2"/>' },
+    /* Desktop FILLS. A desktop web app is not an object you hold, it is the
+       window, so there is no frame to draw round it and nothing to scale. The
+       canvas is whatever the window gives it, at 1:1, measured at mount and
+       again whenever the window changes. */
+    { id: 'desktop', kind: 'desktop', label: 'Desktop', fill: true, status: 0,
+      icon: '<rect x="2.5" y="4" width="15" height="10" rx="1.6"/><path d="M7 17h6"/>' }
+  ];
+  var DEFAULT_DEVICE = 'desktop';
+
+  function byId(id) {
+    for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i].id === id) return DEVICES[i];
+    return null;
+  }
+  function deviceName(id) {
+    var d = byId(id);
+    if (!d) return id || 'Any device';
+    return d.label + ' · ' + (d.fill ? canvasFor(d).w : d.w);
+  }
+
+  /* The canvas a device gets. Fixed for the things with a frame round them; the
+     window itself for the one that has not. */
+  function canvasFor(d) {
+    if (!d.fill) return { w: d.w, h: d.h };
+    /* The whole window, and nothing measured off the page. Deriving this from
+       the stage's position was a bug waiting to happen: the thing that moves
+       the stage is the same class that switches filling on, so the first
+       measurement was always of the layout before it. */
+    return {
+      w: Math.max(320, Math.round(window.innerWidth)),
+      h: Math.max(320, Math.round(window.innerHeight))
+    };
+  }
+
+  var scaler = document.getElementById('scaler');
+  var stage  = document.getElementById('stage');
+
+  /* Shown in a frame on another page (the site does this, once per device):
+     the toolbar starts pinned, links out of the demo leave the frame, and a
+     `?device=` the page asked for is the device, not a preference to remember.
+     The page has its own switcher then, so this one steps aside. */
+  var FRAMED = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
+
+  /* Shared board, or this browser only. An allowlist, so anywhere nobody
+     thought about defaults to private. See the longer note in the mobile
+     frame. */
+  var SHARED = ['127.0.0.1', 'localhost', '::1', 'staging.notefix.app']
+    .indexOf(location.hostname) >= 0;
+
+  /* Where the guides are: under /site/docs/ on the dev server, on their own
+     host everywhere it is deployed. See the note in the mobile frame -- a path
+     here was a 404 on every real address. */
+  var DOCS_BASE = ['127.0.0.1', 'localhost', '::1'].indexOf(location.hostname) >= 0
+    ? '/site/docs/' : 'https://docs.notefix.app/';
+  var ASKED  = new URLSearchParams(location.search).get('device');
+  if (FRAMED) [].forEach.call(document.querySelectorAll('.masthead a[href]'), function (a) { a.target = '_top'; });
+
+  // The toolbar: right edge, auto-hiding, with a pin. Shared with the phone
+  // frame so there is one toolbar in this repo rather than two.
+  Shells.rail(document.getElementById('masthead'),
+              { key: FRAMED ? 'sn_rail_pinned_framed' : 'sn_rail_pinned', pinned: FRAMED });
+
+  /* Which device the reviewer is on. Remembered per browser: coming back to a
+     walkthrough on a different device from the one you left is disorienting and
+     looks like notes have gone missing. */
+  var dev = null;
+  try { dev = localStorage.getItem('atlas_device') || DEFAULT_DEVICE; } catch (e) { dev = DEFAULT_DEVICE; }
+  if (byId(ASKED)) dev = ASKED;
+  if (!byId(dev)) dev = DEFAULT_DEVICE;
+
+  var SCREENS = { 'index': 'Overview', 'projects': 'Projects', 'reports': 'Reports' };
+
+  var shell = Shells.mount(scaler, {
+    src: '/apps/desktop/index.html',
+    title: 'Atlas prototype',
+    loading: 'Loading Atlas…',
+    paper: '#F7F8FA'
+  });
+  var frame = shell.frame;
+  var veil  = shell.veil;
+
+  var review = null;
+
+  /* Which build the reviewer is looking at, stamped onto every note taken here.
+     Fetched rather than baked in, so a redeploy that does not reload this page
+     still cannot claim the old id: the next mount asks again.
+
+     It starts empty and the first mount may well go out without it. That is the
+     honest failure: a note with no build stamp says "I do not know what this was
+     about", which is recoverable, where a note wearing the WRONG id is not. */
+  var BUILD = '';
+  fetch('/build.json', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.build || j.build === BUILD) return;
+      BUILD = j.build;
+      mount();                       // cheap, and now the stamp is right
+    })
+    .catch(function () { /* no dev server endpoint: notes go out unstamped */ });
+
+  /* ---- Fit the device to the window ------------------------------------- */
+
+  function fit() {
+    var el = shell.el;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+
+    // Filling: there is nothing to fit. The canvas was measured to the window,
+    // so it is already exactly the right size and scaling it would be a lie.
+    if (byId(dev).fill) {
+      scaler.style.transform = 'none';
+      stage.dataset.baseH = window.innerHeight;
+      return;
+    }
+
+    // The stage is the viewport and the rail floats, so the only thing between
+    // the device and the window is a little breathing room.
+    var availH = window.innerHeight - 28;
+
+    /* THE PROTOTYPE GETS THE WINDOW. THE CARDS USE WHAT IS LEFT.
+
+       `railWidth()` is deliberately not subtracted here. The old sum took 588px
+       off the top for two card gutters before the device got any width at all,
+       which is right for a 390px phone, dwarfed by the window, the gutters cost
+       it nothing, and badly wrong for a 1440 canvas, where it meant a 2060px
+       window before you could see the thing at its own size, and 39% of the
+       screen on a laptop. Nobody reviews a desktop layout at 39%.
+
+       So the device is sized against the whole window, and cards land wherever
+       there is room: beside it on a phone or a tablet, where the margins are
+       hundreds of pixels wide, and OVER its edges on desktop, where they are
+       not. Floating over the canvas is fine here in a way it would not be in
+       most tools, for two reasons this layer already has, an untouched marker
+       is a small dot until you point at it, and the whole markup turns off from
+       the toolbar with one button.
+
+       Never scale UP either: a 1440 layout drawn at 1.6× on a large display
+       makes every measurement in the prototype a lie, which is worse than
+       empty space around it. */
+    var scale = Math.max(0.28, Math.min(1, availH / h, (window.innerWidth - 32) / w));
+
+    scaler.style.transform = 'scale(' + scale.toFixed(4) + ')';
+    stage.dataset.baseH = Math.ceil(h * scale + 28);
+    stage.style.height = Math.ceil(h * scale + 28) + 'px';
+  }
+
+  /* Resizing the window changes the canvas when the canvas IS the window, and
+     the canvas is the layer's coordinate space, which is fixed at mount. So a
+     resize in fill mode is a remount, debounced, because it would otherwise be
+     one per animation frame of a drag. */
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    fit();
+    if (!byId(dev).fill) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function again() {
+      /* Never mid-gesture. A remount destroys the layer and builds a new one,
+         which silently drops whatever the reviewer was in the middle of, a
+         note armed and not yet placed, or an editor open with a half-written
+         sentence. Wait for them to finish and ask again. */
+      if (document.querySelector('.rv-pin-layer.arming') ||
+          document.querySelector('.rv-card textarea, .rv-row textarea')) {
+        resizeTimer = setTimeout(again, 400);
+        return;
+      }
+      var want = canvasFor(byId(dev));
+      var have = shell.canvas();
+      if (Math.abs(want.w - have.w) > 2 || Math.abs(want.h - have.h) > 2) mount();
+    }, 250);
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
+  /* ---- The veil ----------------------------------------------------------
+     Listen first, then ask. The iframe can finish loading before this script
+     runs, and a veil that never lifts is opaque over the glass: it silently
+     eats every mark aimed at it until the timeout fires. */
+  function reveal() { veil.classList.add('gone'); fit(); }
+  frame.addEventListener('load', function () { reveal(); syncChrome(); });
+  if (frameSettled()) reveal();
+  function frameSettled() {
+    try {
+      var d = frame.contentDocument;
+      return !!d && d.readyState === 'complete' &&
+             frame.contentWindow.location.href !== 'about:blank';
+    } catch (e) { return false; }
+  }
+  setTimeout(reveal, 6000);
+
+  /* ---- The adapter, the only part that knows it is holding Atlas -------- */
+
+  function routeOf() {
+    var p = frame.contentWindow.location.pathname;
+    p = p.replace(/\.html$/, '').replace(/^.*\//, '');
+    return p || 'index';
+  }
+  function urlFor(screen) { return '/apps/desktop/' + screen + '.html'; }
+
+  function syncChrome() {
+    var r = 'index';
+    try { r = routeOf(); } catch (e) {}
+    shell.title('Atlas, ' + (SCREENS[r] || 'Atlas'),
+                'atlas.example.com/' + (r === 'index' ? '' : r));
+  }
+
+  document.getElementById('reset').addEventListener('click', function () {
+    try {
+      var keep = review ? review.storageKeys() : [];
+      var ls = frame.contentWindow.localStorage;
+      for (var i = ls.length - 1; i >= 0; i--) {
+        var k = ls.key(i);
+        if (k && keep.indexOf(k) < 0) ls.removeItem(k);
+      }
+    } catch (e) {}
+    veil.textContent = 'Resetting Atlas…';
+    veil.classList.remove('gone');
+    frame.src = urlFor('index');
+  });
+
+  /* ---- Mounting, and why this remounts ----------------------------------
+     The layer's coordinate space is fixed at mount: a mark is a fraction of
+     `size`, and `size` is read once. Changing device therefore is not a resize,
+     it is a different canvas, so the layer is destroyed and mounted again
+     against the new one.
+
+     Nothing is lost by that. The notes live in localStorage and on the server,
+     and the fresh mount reads both; destroy() takes its document and window
+     listeners with it, so two mounts in one page life do not leave the first
+     one still listening. The PROTOTYPE is not reloaded either: the shell keeps
+     one iframe and only changes the chrome around it. */
+  function mount() {
+    var d = byId(dev);
+
+    var size = canvasFor(d);
+    shell.set({ kind: d.kind, fill: d.fill, w: size.w, h: size.h, status: d.status });
+    var c = shell.canvas();
+
+    if (review) review.destroy();
+
+    review = Notefix.mount({
+      frame:    frame,
+      viewport: shell.viewport,
+      stage:    stage,
+      device:   shell.device,                  // leaders stop at the metal
+      toolbar:  document.getElementById('review-slot'),
+      veil:     veil,
+      size:     { w: c.w, h: c.h },
+      key:      'atlas_notes_v1',
+      /* Shared on a machine we control, local-only anywhere else: see the long
+         note in the mobile frame. seedUrl null because dropping sync turns the
+         notes.json seed on by default, and there is no seed here -- it 404s
+         into every visitor's console. */
+      sync:     SHARED ? { url: '/api/desktop' } : null,
+      seedUrl:  null,
+      /* Only on the public demo. See the note in the mobile frame. */
+      demo:     !SHARED,
+      /* Which build every note here is about. Read once at boot from the dev
+         server; in a real deploy this is the release id CI already knows. */
+      build:    BUILD,
+      project:  'Atlas',
+      screens:  SCREENS,
+      buttonClass: 'btn',
+      /* Whose this is, for the About section in settings. The domain is the
+         right one, it is where this repository lives; check that the bare
+         apex is the page you want people to land on rather than a redirect. */
+      about: { by: 'BBASHI GmbH', url: 'https://bbashi.com' },
+      docs: DOCS_BASE,                         // Settings links each connection to its guide
+      onLayout: fit,
+      /* How narrow the WINDOW may get before cards give up and live in the
+         drawer, `2 × (card + gap) + this`, so about 710px. Low, because the
+         cards are no longer charged against the device's width: they float, and
+         a floating card over a prototype you can hide with one button is a
+         better answer than a drawer covering half the screen. */
+      minAppWidth: 120,
+      /* Beside the pin when the canvas fills the window, there is no "beside
+         the device" left to park in, and a card thrown to the edge of a 2100px
+         screen is pointing at something a thousand pixels away. Beside the
+         device for a phone or a tablet, which sit in the middle of the page
+         with room to spare either side. */
+      cards: d.fill ? 'anchor' : 'gutter',
+
+      adapter: {
+        screen: function () {
+          try { return routeOf(); } catch (e) { return ''; }
+        },
+
+        /* THE WHOLE POINT OF THIS FRAME.
+           `variant` means "same screen, different picture", it was built for
+           datasets, and a device is the same kind of thing, so a note carries
+           the device it was written on and only draws on the glass there.
+
+           A note taken before there was a switcher carries the empty string,
+           which the layer reads as "applies to every variant". That is the
+           right reading: it was about the screen, not about a layout. */
+        variant: function () { return dev; },
+        variantName: deviceName,
+
+        goTo: function (note, h) {
+          var needDev = note.variant && note.variant !== dev;
+          h.veil('Going to ' + h.label(note.screen) +
+                 (needDev ? ' on ' + deviceName(note.variant) : '') + '…');
+
+          if (!needDev) { frame.src = urlFor(note.screen); return; }
+
+          /* Switching device remounts the layer, so it cannot happen inside the
+             layer's own call stack. Out of it first, then switch, then navigate,
+             then land on the pin, on the NEW mount, which is why jumpTo is
+             called on `review` rather than captured. */
+          setTimeout(function () {
+            setDevice(note.variant);
+            frame.src = urlFor(note.screen);
+            var tries = 0;
+            (function attempt() {
+              /* Only once the frame and the device both agree with the note, so
+                 jumpTo goes straight to revealing the pin and can never ask
+                 goTo to do this again. */
+              var there = false;
+              try { there = routeOf() === note.screen; } catch (e) {}
+              if (there && dev === note.variant && review.jumpTo(note.id)) return;
+              if (++tries < 40) setTimeout(attempt, 250);
+            })();
+          }, 0);
+        }
+
+        ,
+
+        /* ---- The connector seam, in PULL mode ------------------------------
+           `Create an issue` on a note calls this. It does not call a tracker,
+           and that is the design rather than a shortcut: this page is public and
+           unauthenticated, so any credential it held would be a credential
+           anybody could take. It only marks the note `requested`, which the
+           normal board push carries to the store; whatever files the work polls
+           `GET /api/desktop/issues` from the private side, keeps its own
+           credentials there, and closes the note through
+           `POST /api/desktop/notes/<id>/done` when the work is actually done.
+
+           Nothing is invented here and nothing pretends to have been filed. The
+           reference is honestly a queue position until a connector replaces it
+           with a real one. */
+        createIssue: Object.assign(function (note, api) {
+          api.done({
+            ref: 'QUEUED',
+            state: 'requested',
+            note: 'queued for the connector, nothing filed yet'
+          });
+        }, { queue: true })   // Settings: a connector on the server finishes the job
+
+        /* No `scroller`. Atlas scrolls in `main.main`, and the layer's default
+           finder, what is painted at the centre of the viewport, then up to the
+           first scrolling ancestor, lands on it. */
+      }
+    });
+
+    fit();
+    syncChrome();
+  }
+
+  /* ---- The switcher ------------------------------------------------------ */
+
+  var devicesEl = document.getElementById('devices');
+
+  function paintSwitcher() {
+    devicesEl.innerHTML = '';
+    DEVICES.forEach(function (d) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', d.id === dev ? 'true' : 'false');
+      var sz = canvasFor(d);
+      b.dataset.tip = d.label + ' · ' + sz.w + ' × ' + sz.h +
+                      (d.fill ? ' · fills the window' : '');
+      b.setAttribute('aria-label', 'Show the prototype on a ' + d.label.toLowerCase() +
+                ' (' + sz.w + '×' + sz.h + (d.fill ? ', filling the window' : '') +
+                '), notes taken here are stamped ' + d.label);
+      /* `width` and `height` ON THE ELEMENT, not only in CSS, and the words in
+         a span the rail can hide outright. A label zeroed with `font-size: 0`
+         comes back on any browser with a minimum font size set and squeezes the
+         icon out of the button, see the note in shells.css. */
+      b.innerHTML = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" ' +
+                    'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d.icon + '</svg>' +
+                    '<span class="sn-label">' + d.label +
+                    ' <i>' + (d.fill ? canvasFor(d).w : d.w) + '</i></span>';
+      b.addEventListener('click', function () { setDevice(d.id); });
+      devicesEl.appendChild(b);
+    });
+  }
+
+  function setDevice(id) {
+    if (!byId(id) || id === dev) return;
+    dev = id;
+    if (!FRAMED) try { localStorage.setItem('atlas_device', dev); } catch (e) {}
+    paintSwitcher();
+    mount();
+  }
+
+  paintSwitcher();
+
+  if (FRAMED && byId(ASKED)) {
+    // style, not `hidden`: the rail's own CSS gives both a display.
+    devicesEl.style.display = 'none';
+    if (devicesEl.nextElementSibling) devicesEl.nextElementSibling.style.display = 'none';
+  }
+  /* A visit starts blank. Dropping the sync url stops notes leaving the
+     browser; localStorage would still keep them across a refresh, so a public
+     demo would fill up with a visitor's own history and read as everybody
+     else's. Once, here, not in mount(), which runs again on every resize and
+     device switch. */
+  if (!SHARED) try {
+    ['atlas_notes_v1', 'atlas_notes_v1.bak', 'atlas_notes_v1.reviewer']
+      .forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) { /* storage refused; the demo works without it */ }
+
+  mount();
+
+  /* ?note=<id> lands on that pin, on its screen AND on its device, because
+     goTo above will switch for it. Retried while the first sync brings down
+     notes written in someone else's browser. */
+  (function followDeepLink() {
+    var want = new URLSearchParams(location.search).get('note');
+    if (!want) return;
+    var tries = 0;
+    (function attempt() {
+      if (review.jumpTo(want)) return;
+      if (++tries < 40) setTimeout(attempt, 250);
+    })();
+  })();
+
+})();
+</script>
+</body>
+</html>

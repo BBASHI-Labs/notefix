@@ -1,0 +1,184 @@
+/* ============================================================================
+   Atlas, the demo prototype for the desktop frame.
+
+   Its job is to be genuinely RESPONSIVE, because that is the thing the mobile
+   frame never had to face and the thing the desktop frame exists to expose.
+
+     ≥ 1200   sidebar (240) + main + right rail (300)
+     ≥ 1024   sidebar (240) + main, the rail is gone
+     <  1024  top nav + main, one column, the sidebar is gone
+     <   640  phone: one stat per row, the table loses two of its columns
+
+   So a mark at x = 0.62 is over the rail at Desktop, over the content at
+   Laptop, and over something else again at Tablet. That is not a bug in the
+   layer, it is what "fractional coordinates stop being enough" means, and it
+   is why notes made here are stamped with the width they were made at.
+
+   Static HTML, no build step. Not part of Notefix.
+   ========================================================================== */
+
+:root {
+  --ink:   #0E1116;
+  --ink-2: #55606F;
+  --ink-3: #8C97A6;
+  --line:  #E4E8EE;
+  --bg:    #F7F8FA;
+  --card:  #FFFFFF;
+  --brand: #6339E8;
+  --good:  #0E8A47;
+  --warn:  #C2410C;
+  --rail-w: 300px;
+  --side-w: 240px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 14px/1.5 Inter, -apple-system, system-ui, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The shell is a grid whose COLUMN COUNT changes with the width. That is the
+   whole point of this example. */
+.shell { height: 100%; display: grid; grid-template-columns: var(--side-w) 1fr var(--rail-w); }
+
+/* ---- Sidebar ------------------------------------------------------------- */
+
+.side {
+  background: #14161C; color: #B9C0CC;
+  display: flex; flex-direction: column; padding: 18px 12px;
+  overflow-y: auto;
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 18px; }
+.brand .dot { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(150deg, #9B7BFF, var(--brand)); }
+.brand b { color: #fff; font: 700 15px/1 Inter, system-ui, sans-serif; letter-spacing: -.2px; }
+
+.side .grp { font: 600 10.5px/1 Inter, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .09em; color: #616B7A; padding: 14px 10px 7px; }
+.side a {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px;
+  color: #B9C0CC; text-decoration: none;
+  font: 500 13.5px/1 Inter, system-ui, sans-serif;
+}
+.side a:hover { background: #1F232B; color: #fff; }
+.side a.on { background: #262B34; color: #fff; }
+.side svg { width: 16px; height: 16px; flex: none; }
+.side .foot { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid #242932; font-size: 12px; color: #6D7787; }
+
+/* ---- Top nav, only below 1024 ------------------------------------------ */
+
+.topnav { display: none; }
+
+/* ---- Main ---------------------------------------------------------------- */
+
+.main { overflow-y: auto; }
+
+.bar {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 26px; height: 60px;
+  background: rgba(247,248,250,.88); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.bar h1 { font: 700 19px/1 Inter, system-ui, sans-serif; letter-spacing: -.4px; margin-right: auto; }
+.bar .search {
+  width: 240px; height: 34px; border-radius: 9px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink-3); font-size: 13px;
+  display: flex; align-items: center; padding: 0 11px;
+}
+.btn {
+  height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink); font: 600 13px/1 Inter, system-ui, sans-serif; cursor: pointer;
+}
+.btn.pri { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+.body { padding: 22px 26px 40px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 15px 16px; }
+.stat .t { font-size: 12px; color: var(--ink-3); }
+.stat .n { font: 700 24px/1.15 Inter, system-ui, sans-serif; letter-spacing: -.6px; margin: 5px 0 3px; }
+.stat .d { font-size: 12px; font-weight: 600; color: var(--good); }
+.stat .d.down { color: var(--warn); }
+
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
+.panel > header { display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.panel > header h2 { font: 600 14.5px/1 Inter, system-ui, sans-serif; margin-right: auto; }
+.panel > header a { font: 600 12.5px/1 Inter, system-ui, sans-serif; color: var(--brand); text-decoration: none; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+th { font: 600 11px/1 Inter, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); }
+tr:last-child td { border-bottom: 0; }
+td b { font-weight: 600; }
+td .sub { display: block; font-size: 12px; color: var(--ink-3); }
+
+.pill { display: inline-block; padding: 3px 9px; border-radius: 99px; font: 600 11.5px/1.4 Inter, system-ui, sans-serif; }
+.pill.live { background: #E7F5ED; color: var(--good); }
+.pill.risk { background: #FDF0E7; color: var(--warn); }
+.pill.idle { background: #EEF0F4; color: var(--ink-2); }
+
+.chart { height: 190px; padding: 20px; display: flex; align-items: flex-end; gap: 14px; }
+.chart i { flex: 1; background: linear-gradient(180deg, #9B7BFF, var(--brand)); border-radius: 5px 5px 0 0; min-height: 5px; }
+
+/* ---- Right rail, only at ≥1200 ----------------------------------------- */
+
+.rail { border-left: 1px solid var(--line); background: var(--card); overflow-y: auto; padding: 18px; }
+.rail h2 { font: 600 12px/1 Inter, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin-bottom: 12px; }
+.feed { display: grid; gap: 14px; margin-bottom: 24px; }
+.feed .it { display: flex; gap: 10px; }
+.feed .av { width: 28px; height: 28px; flex: none; border-radius: 50%; background: #EDE7FE; color: var(--brand); font: 600 11px/28px Inter, system-ui, sans-serif; text-align: center; }
+.feed p { font-size: 13px; line-height: 1.45; }
+.feed span { font-size: 11.5px; color: var(--ink-3); }
+
+/* ---- Breakpoints, the reason this example exists ------------------------ */
+
+@media (max-width: 1199px) {
+  .shell { grid-template-columns: var(--side-w) 1fr; }
+  .rail  { display: none; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Phone. The table is the interesting case: four columns do not fit, and a
+   horizontal scroller nested inside a vertical one is a trap on a touch screen,
+   so two columns are dropped and the status moves under the project's name
+   instead. That is a real product decision of the kind a reviewer should want
+   to pin a note to, which is the whole reason this example reflows properly
+   rather than merely getting narrower. */
+@media (max-width: 639px) {
+  .stats { grid-template-columns: 1fr; }
+  .bar   { height: 56px; }
+  .bar h1 { font-size: 17px; }
+  .btn   { padding: 0 11px; font-size: 12.5px; }
+  .body  { padding: 14px 12px 32px; }
+
+  .t-projects th:nth-child(2), .t-projects td:nth-child(2),
+  .t-projects th:nth-child(4), .t-projects td:nth-child(4) { display: none; }
+  .t-projects td:first-child .sub::after { content: ' · ' attr(data-status); }
+  th, td { padding: 11px 12px; }
+
+  .chart { height: 150px; gap: 5px; padding: 12px; }
+  .panel > header { padding: 12px 13px; }
+}
+
+@media (max-width: 1023px) {
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .side  { display: none; }
+
+  .topnav {
+    display: flex; align-items: center; gap: 6px;
+    background: #14161C; padding: 10px 14px; overflow-x: auto;
+  }
+  .topnav .dot { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(150deg, #9B7BFF, var(--brand)); flex: none; margin-right: 8px; }
+  .topnav a {
+    color: #B9C0CC; text-decoration: none; white-space: nowrap;
+    font: 500 13px/1 Inter, system-ui, sans-serif; padding: 7px 11px; border-radius: 7px;
+  }
+  .topnav a.on { background: #262B34; color: #fff; }
+
+  .bar .search { display: none; }
+  .body  { padding: 18px 16px 36px; }
+  .bar   { padding: 0 16px; }
+}

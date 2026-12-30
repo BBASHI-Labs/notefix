@@ -1,0 +1,2231 @@
+/* ============================================================================
+   review.css, the walkthrough layer
+   ----------------------------------------------------------------------------
+   Pair this with review.js. Between them they add pins, freehand markup, cards
+   in the gutters and an "All notes" drawer to ANY prototype you can put in an
+   iframe. The prototype is never edited and never messaged.
+
+   Load this BEFORE your own stylesheet. Every class is prefixed `rv-`, so the
+   only thing that can collide is a token, and every token has a fallback.
+
+   Theming: override any --rv-* on :root. The surface tokens fall back to the
+   --shell-* names an older harness happens to use, then to a dark default,
+   so dropping this into a page that defines neither still looks deliberate.
+   ========================================================================== */
+
+:root {
+  /* Meaning. These three carry the whole language of the layer: amber is
+     outstanding, green is settled, blue is a decision that outlives the work. */
+  --rv-note:     #E9A13B;
+  --rv-note-ink: #2A1B06;
+  --rv-done:     #0E8A47;
+  --rv-decision: #1F5FBF;
+
+  /* THE TOOL'S OWN COLOUR, WHICH IS NOT THE MARKER'S.
+
+     These used to be one token, and the moment the marker colour became a
+     setting that stopped being tenable: choosing a colour for "something to
+     look at" repainted the send button, the armed toolbar, the toggles and
+     every focus ring with it, as though the whole application were a marker.
+
+     They mean different things. `--rv-note` is what a MARK is, the pin, the
+     ink, the leader line, the number on it, and it is the reviewer's to
+     choose, because amber on amber is a real prototype. `--rv-accent` is what
+     THIS TOOL is, on its own controls, and it holds still. */
+  --rv-accent:     #E9A13B;
+  --rv-accent-ink: #2A1B06;
+  /* And the tool's own "good": a saved indicator, a toggle that is on. Green
+     like a settled marker, but NOT the settled marker's token, or turning
+     that one purple would turn every switch in the settings purple with it. */
+  --rv-ok:         #0E8A47;
+
+  /* Surfaces. */
+  --rv-surface:  var(--shell-2,     #1E2227);
+  --rv-sunken:   var(--shell,       #16191D);
+  --rv-field:    #14171B;
+  --rv-line:     var(--shell-line,  #2C3238);
+  --rv-text:     var(--shell-text,  #C9CDD2);
+  --rv-muted:    var(--shell-muted, #8B9096);
+  --rv-hover:    #2b3138;
+
+  /* GLASS, NOT PAINT. The panel and the toolbar sit ON the prototype and are
+     the only two things on screen that are not it. Solid, they read as a second
+     application that has arrived to cover the first; let a little of the work
+     through and they read as something laid over it, which is what they are,
+     and it also keeps a card or a marker underneath findable while you are
+     reaching past them. Blurred, so "a little of the work" never becomes text
+     you have to read through. */
+  --rv-panel:    rgba(23,27,32,.86);
+  --rv-blur:     blur(22px) saturate(1.15);
+
+  --rv-font: Archivo, system-ui, -apple-system, sans-serif;
+
+  /* MOTION, IN TWO CURVES AND ONE DURATION SCALE.
+     Everything here used to be `.15s ease`, which is the default in every sense
+, fast enough to read as a jump and shaped so it starts and stops at the
+     same speed it travelled. Two curves instead: `--rv-ease` decelerates hard
+     into its resting place, the way something being put down does, and
+     `--rv-spring` overshoots by a hair for things that ARRIVE, a card, a
+     tooltip, the badge. Nothing in here is long enough to wait for; the
+     difference between 150ms and 240ms is not a delay, it is whether the eye
+     saw it move or found it already moved. */
+  --rv-ease:   cubic-bezier(.22, 1, .36, 1);
+  --rv-spring: cubic-bezier(.2, 1.25, .35, 1);
+
+  /* Geometry. notefix.js reads these back, so change them here and the cards,
+     the gutters and the phone's fitted width all agree. */
+  --rv-card-w:   268px;
+  --rv-rail-gap: 26px;
+  /* How tall All notes is when it comes up from the bottom. A token because
+     three files need the same number: this one sizes the panel, and the two
+     toolbars (shells.css, notefix-embed.css) sit on top of it and have to know
+     how far up. A phone raises it, below. */
+  --rv-sheet-h:  min(46vh, 420px);
+}
+
+/* ---- Toolbar buttons ---------------------------------------------------- */
+/*
+   A complete default, so the module looks right in a page with no button
+   styles of its own. Pass `buttonClass` at mount and the host's own class is
+   added alongside, which is why this file must load first: whatever the host
+   calls its buttons then wins on every property it sets.
+*/
+/* A square, an icon, and a tooltip. See the note in notefix.js on why the
+   words went: a toolbar with labels on it was the second largest thing on the
+   page after the prototype it was there to annotate. */
+.rv-btn {
+  position: relative;
+  width: 40px; height: 40px; padding: 0; flex: none;
+  font: 600 12.5px/1 var(--rv-font);
+  color: var(--rv-text);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  display: inline-grid; place-items: center;
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), border-color .18s var(--rv-ease),
+              color .18s var(--rv-ease), transform .12s var(--rv-ease);
+}
+.rv-btn:hover { background: var(--rv-hover); color: #fff; }
+.rv-btn:active { transform: scale(.94); }
+.rv-btn.rv-muted-btn { color: var(--rv-muted); }
+.rv-btn svg { width: 18px; height: 18px; flex: none; }
+
+/* Armed beats everything: while the next click drops a pin, the button that
+   armed it has to be unmistakable. */
+.rv-btn.rv-armed,
+.rv-btn.rv-armed:hover {
+  background: var(--rv-accent);
+  border-color: var(--rv-accent);
+  color: var(--rv-accent-ink);
+}
+.rv-btn.rv-armed:hover { filter: brightness(1.08); }
+
+/* How many notes are open, on the button that opens the list of them. A badge
+   on the corner rather than a number in a row, because it is a glance, and it
+   is nothing at all at zero, a badge saying 0 is furniture. */
+.rv-count {
+  position: absolute; top: -3px; right: -3px;
+  min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px;
+  background: var(--rv-accent);
+  color: var(--rv-accent-ink);
+  font: 700 10px/17px var(--rv-font);
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--rv-rail-bg, #121519);
+  transition: transform .2s var(--rv-spring), opacity .18s var(--rv-ease);
+}
+.rv-count.none { opacity: 0; transform: scale(.5); pointer-events: none; }
+
+/* A hairline between two groups of buttons. */
+.rv-sep {
+  width: 22px; height: 1px; flex: none;
+  margin: 3px auto;
+  background: var(--rv-line);
+}
+
+/* ---- Tool strip --------------------------------------------------------- */
+/*
+   In the page chrome, NOT on the glass. It sat inside the frame at first and
+   covered the app's own tab bar, which is exactly the part of a prototype you
+   most want to mark up.
+*/
+/* ---- The arming bar ------------------------------------------------------ */
+/*
+   On the stage, in front of the reviewer, for exactly as long as the next click
+   is going to leave a mark. It is here rather than in the toolbar because the
+   toolbar removes itself the instant you arm, a click meant for the prototype
+   must not be caught by a rail still sliding out, which left the tool strip
+   inside something unreachable precisely while it was in use.
+*/
+.rv-armbar {
+  position: absolute; top: 10px; left: 50%;
+  z-index: 60;
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 7px 7px 9px;
+  background: var(--rv-panel);
+  backdrop-filter: var(--rv-blur);
+  border: 1.5px solid var(--rv-accent);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.9);
+  /* Out of the way and untouchable until it is on, and translated rather than
+     display:none so it has somewhere to come from. */
+  opacity: 0; pointer-events: none;
+  transform: translate(-50%, -14px) scale(.97);
+  transition: opacity .2s var(--rv-ease), transform .26s var(--rv-spring);
+}
+.rv-armbar.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+
+.rv-arm-hint {
+  font: 600 12px/1 var(--rv-font);
+  color: var(--rv-text);
+  white-space: nowrap;
+}
+.rv-arm-stop {
+  font: 600 11.5px/1 var(--rv-font);
+  height: 28px; padding: 0 10px;
+  border: 1.5px solid var(--rv-line); border-radius: 9px;
+  background: transparent; color: var(--rv-muted);
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), color .18s var(--rv-ease);
+}
+.rv-arm-stop:hover { background: var(--rv-hover); color: #fff; }
+
+/* Done. Only on a phone, and only once there is something to finish, so it is
+   the one button on the bar with a colour: everything else there is a tool or
+   a way out, and this is the thing to press. */
+.rv-arm-done {
+  font: 700 12px/1 var(--rv-font);
+  height: 30px; padding: 0 14px;
+  border: 0; border-radius: 9px;
+  background: var(--rv-accent); color: var(--rv-accent-ink);
+  cursor: pointer;
+  transition: filter .18s var(--rv-ease);
+}
+.rv-arm-done:hover { filter: brightness(1.08); }
+.rv-arm-done[hidden] { display: none; }
+
+.rv-toolset {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 0;
+}
+
+.rv-tool {
+  position: relative;
+  width: 32px; height: 30px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 8px;
+  background: transparent;
+  color: var(--rv-muted);
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), color .18s var(--rv-ease);
+}
+.rv-tool:hover { background: var(--rv-hover); color: #fff; }
+.rv-tool.on { background: var(--rv-accent); color: var(--rv-accent-ink); }
+.rv-tool svg { width: 16px; height: 16px; }
+
+/* ---- Where the notes are kept ------------------------------------------- */
+/*
+   Quiet by design. Once somebody has seen "Saved" a couple of times they stop
+   reading it, which is the point, it only needs to catch the eye on the day
+   it says something else. So: no border, no background, muted text, and the
+   only colour in it is a 6px dot.
+*/
+.rv-sync {
+  position: relative;
+  width: 40px; height: 22px; flex: none;
+  display: grid; place-items: center;
+  color: var(--rv-muted);
+  cursor: default;
+  user-select: none;
+}
+.rv-sync i {
+  width: 6px; height: 6px; flex: 0 0 6px;
+  border-radius: 999px;
+  background: var(--rv-muted);
+  transition: background .2s ease;
+}
+.rv-sync.ok   i { background: var(--rv-ok); }
+.rv-sync.busy i { animation: rv-sync-pulse 1s ease-in-out infinite; }
+
+/* Not saved is the one state worth interrupting for, so it is the one state
+   that gets the note colour and full-strength text. Deliberately NOT red:
+   nothing has gone wrong for the person reading it, their notes are safe in
+   this browser, and red would say otherwise. */
+.rv-sync.off   { color: var(--rv-accent); }
+.rv-sync.off i { background: var(--rv-accent); }
+
+@keyframes rv-sync-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-sync.busy i { animation: none; opacity: .55; }
+}
+
+/* ---- Pins --------------------------------------------------------------- */
+
+.rv-pin-layer {
+  position: absolute; inset: 0;
+  z-index: 5;
+  /* Clicks belong to the prototype. Only the pins themselves opt back in,
+     and only while arming does the whole layer take the pointer. */
+  pointer-events: none;
+}
+/* `touch-action: none` IS WHAT MAKES DRAWING WITH A FINGER POSSIBLE.
+
+   Taking the pointer is not enough. A touch browser decides what a drag is
+   for BEFORE anyone gets a say: by default a finger moving over a page is a
+   scroll, and the moment it decides that, it takes the gesture away and sends
+   `pointercancel`. So a stroke on a phone ended itself a few pixels in, the
+   page slid or bounced under the finger, and the marks were whatever had been
+   drawn before the browser changed its mind. It reads as the page fighting
+   you, which is exactly what was happening.
+
+   Saying it here, on the glass and only while it is armed, is what declares
+   the drag ours. `preventDefault()` in the handler cannot do it: by then the
+   decision has been made. Everywhere else the layer keeps its hands off, so
+   the page still scrolls, pulls to refresh and pinches as it always did. */
+.rv-pin-layer.arming { pointer-events: auto; cursor: crosshair; }
+
+/* ONLY WHILE DRAWING, though. A pin is placed with a tap, and a drag with the
+   pin armed is somebody scrolling down to the thing they want to point at:
+   taking that away would mean cancelling, scrolling, and arming again to mark
+   anything below the fold. A stroke is the one gesture that is not a scroll,
+   so it is the only one that says so. notefix.js puts `drawing` on the glass
+   whenever the armed tool is not the pin. */
+.rv-pin-layer.arming.drawing { touch-action: none; }
+/* And no rubber band on the page behind it, which on a phone is pull-to-
+   refresh waiting to happen the moment a stroke starts near the top. */
+html:has(.rv-pin-layer.arming.drawing),
+html:has(.rv-pin-layer.arming.drawing) body { overscroll-behavior: none; }
+
+/* A translucent wash while arming, so it is obvious the next click is a pin
+   and not a tap on the app. */
+.rv-pin-layer.arming::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: color-mix(in srgb, var(--rv-note) 16%, transparent);
+  box-shadow: inset 0 0 0 3px var(--rv-note);
+}
+
+.rv-pin {
+  position: absolute;
+  width: 27px; height: 27px;
+  margin: -13.5px 0 0 -13.5px;      /* centre on the anchor without a transform,
+                                       which is spoken for by the counter-scale */
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: var(--rv-note);
+  /* Transparent at rest, not hidden: the number is still in the accessibility
+     tree and still in the title, it simply has no room to be read at dot size. */
+  color: transparent;
+  font: 700 13px/27px var(--rv-font);
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+
+  /* TWO SCALES, MULTIPLIED.
+     The host usually transform-scales the whole device to fit the window, and
+     without the inverse a pin is 15px of unreadable amber on a 13" laptop,
+     notefix.js measures that and writes `--rv-pin-scale`. The second is this
+     pin's own size, which is a dot at rest and a numbered marker when pointed
+     at. They have to compose, because there is only one transform. */
+  --rv-pin-grow: .44;
+  transform: scale(calc(var(--rv-pin-scale, 1) * var(--rv-pin-grow)));
+
+  box-shadow: 0 0 0 2.5px rgba(255,255,255,.92), 0 4px 12px rgba(0,0,0,.45);
+  transition: box-shadow .2s var(--rv-ease),
+              transform .24s var(--rv-spring),
+              color .16s var(--rv-ease);
+}
+
+/* The paint shrinks; the TARGET does not, and it is deliberately bigger than
+   the paint in BOTH states.
+
+   The two insets are chosen so that both states come out at the SAME 36px,
+   which is the rule this pair has always followed, a pin must not move under
+   the pointer as it grows or shrinks, and it cannot if the target never
+   changes size. The arithmetic is in the pin's own coordinates, because both
+   insets are multiplied by the same two scales as the pin itself: at rest
+   (27 + 2×27.4) × .44 = 36, grown (27 + 2×4.5) × 1 = 36.
+
+   What changed is the number. It was 27px, which is the painted size of a
+   grown marker and left the resting DOT, 12px of it, with barely three
+   pixels of margin: aiming at one had to be accurate to nearly the pixel or it
+   would not grow. 36px is past the ~24px a pointing device actually needs and
+   is forgiving of a hand that is moving. */
+.rv-pin::before { content: ''; position: absolute; inset: -27.4px; border-radius: 50%; }
+.rv-pin.grow::before { inset: -4.5px; }
+
+.rv-pin.grow { --rv-pin-grow: 1; color: var(--rv-note-ink); }
+
+.rv-pin:hover,
+.rv-pin.active { box-shadow: 0 0 0 2.5px #fff,
+                 0 0 0 7px color-mix(in srgb, var(--rv-note) 45%, transparent),
+                 0 4px 12px rgba(0,0,0,.45); }
+.rv-pin.done     { background: var(--rv-done); }
+.rv-pin.decision { background: var(--rv-decision); }
+.rv-pin.done.grow, .rv-pin.decision.grow { color: #fff; }
+.rv-pin:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* Three beats of a ring, so the pin you asked for is obvious among its
+   neighbours. Animating the shadow rather than the transform, which is already
+   spoken for by the counter-scale. */
+@keyframes rv-pinpulse {
+  0%   { box-shadow: 0 0 0 2.5px #fff,
+                     0 0 0 0    color-mix(in srgb, var(--rv-note) 90%, transparent),
+                     0 4px 12px rgba(0,0,0,.45); }
+  100% { box-shadow: 0 0 0 2.5px #fff,
+                     0 0 0 20px color-mix(in srgb, var(--rv-note) 0%, transparent),
+                     0 4px 12px rgba(0,0,0,.45); }
+}
+.rv-pin.pulse { animation: rv-pinpulse 1.05s ease-out 3; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-pin { transition: box-shadow .15s ease, color .12s ease; }
+}
+
+/* Off-screen counters. A note pinned 400px down a scroller is not lost, it
+   is one click away at the edge it scrolled past. */
+.rv-edge {
+  position: absolute; left: 50%;
+  transform: translateX(-50%) scale(var(--rv-pin-scale, 1));
+  background: rgba(20,23,27,.9);
+  color: var(--rv-note);
+  border: 1.5px solid var(--rv-note);
+  border-radius: 999px;
+  font: 700 11.5px/1 var(--rv-font);
+  padding: 6px 11px;
+  cursor: pointer;
+  pointer-events: auto;
+  display: none;
+  gap: 5px; align-items: center;
+}
+.rv-edge.on { display: inline-flex; }
+.rv-edge.up { top: 10px; }
+/* Clear of a tab bar, which is the thing most often underneath the bottom
+   chip. Override --rv-edge-bottom if the app's own furniture is taller. */
+.rv-edge.down { bottom: var(--rv-edge-bottom, 92px); }
+
+/* ---- Ink ---------------------------------------------------------------- */
+/*
+   Drawings live in the SAME space as the pins: an SVG whose viewBox is the
+   app's own canvas, sitting inside the scaled device. So a stroke keeps its
+   place on the glass at any zoom, and one <g> per note carries the scroll
+   offset, the mark travels with the content it was drawn over, exactly as its
+   pin does.
+*/
+.rv-ink {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+.rv-ink path {
+  fill: none;
+  stroke: var(--rv-note);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: pointer;
+  /* A white under-stroke, so amber reads on both a dark camera and the
+     paper-coloured screens without a second pass. */
+  paint-order: stroke;
+}
+.rv-ink g.done path     { stroke: var(--rv-done); }
+.rv-ink g.decision path { stroke: var(--rv-decision); }
+.rv-ink g.active path   { stroke-width: 4.6; }
+.rv-ink .rv-halo { stroke: rgba(255,255,255,.85); stroke-width: 7; pointer-events: none; }
+.rv-ink .rv-draft path { pointer-events: none; }
+
+/* ---- Cards -------------------------------------------------------------- */
+
+.rv-leaders { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.rv-cards   { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+
+.rv-card {
+  position: absolute;
+  width: var(--rv-card-w);
+  pointer-events: auto;
+  background: var(--rv-surface);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 14px;
+  padding: 10px 12px 11px;
+  box-shadow: 0 14px 34px -14px rgba(0,0,0,.7);
+  transition: border-color .2s var(--rv-ease), box-shadow .2s var(--rv-ease),
+              opacity .2s var(--rv-ease);
+}
+.rv-card:hover,
+.rv-card.active { border-color: var(--rv-note); box-shadow: 0 14px 34px -12px rgba(0,0,0,.8); }
+.rv-card.done { opacity: .62; }
+.rv-card.done:hover { opacity: 1; }
+.rv-card.decision { border-color: var(--rv-decision); }
+.rv-card.decision .rv-num { background: var(--rv-decision); color: #fff; }
+.rv-card.done .rv-num { background: var(--rv-done); color: #fff; }
+
+.rv-card-head {
+  display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap;                 /* tools drop to their own line before they overflow */
+  margin-bottom: 7px;
+}
+/* The label chip and the screen name were fighting for the same row and the
+   screen name lost, wrapping to two lines. It has gone: a card is only ever
+   drawn for the screen you are looking at, so naming it told you nothing. */
+.rv-card-head .rv-tag { flex: none; }
+/* Nothing else is up here now, so the head is a grip with a number on it. */
+.rv-card-head { flex-wrap: nowrap; }
+
+.rv-num {
+  flex: 0 0 20px; width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--rv-note); color: var(--rv-note-ink);
+  font: 700 11px/20px var(--rv-font);
+  text-align: center;
+}
+
+.rv-card-text {
+  font: 400 12.5px/1.55 var(--rv-font);
+  color: var(--rv-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  cursor: text;
+}
+/* Long notes stay short on the canvas and open in full on click. */
+.rv-card:not(.open) .rv-card-text {
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rv-card.done .rv-card-text { text-decoration: line-through; text-decoration-color: rgba(201,205,210,.4); }
+
+.rv-card-tools { display: flex; gap: 2px; margin-left: auto; }
+
+/* ---- Moving and resizing a card ----------------------------------------- */
+/*
+   A card is parked beside its pin automatically. That is right until it is over
+   the one thing the reviewer is trying to look at, so it can be dragged; and a
+   note can outgrow the five lines it is clamped to, so it can be pulled bigger.
+   Both are stored on the note and shared, like which side it sits on.
+*/
+
+/* The whole card is the handle, minus its own controls, "press and hold it and
+   move it" should not require finding a grip first. The cursor says so on the
+   head, which is the part with nothing else to do. */
+.rv-card-head { cursor: grab; user-select: none; touch-action: none; }
+.rv-card-head .rv-card-tools { cursor: default; }
+/* The note's own words keep their text cursor and stay selectable: dragging and
+   selecting are the same gesture, and a card you cannot copy out of is worse
+   than one you cannot drag by its middle. */
+.rv-card.rv-busy .rv-card-text { cursor: grabbing; }
+.rv-card .rv-stamp { cursor: grab; }
+
+/* Being dragged. Lifted above its neighbours so it is never pulled UNDER the
+   card it is being moved past, and no transition, because a 150ms ease on a
+   thing following the pointer reads as lag. */
+.rv-card.rv-busy {
+  cursor: grabbing;
+  user-select: none;
+  transition: none;
+  z-index: 3;
+  box-shadow: 0 22px 50px -16px rgba(0,0,0,.85);
+  border-color: var(--rv-accent);
+}
+
+.rv-grip {
+  position: absolute; right: 2px; bottom: 2px;
+  width: 17px; height: 17px;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+/* Two diagonal strokes, the corner every resizable thing has had for thirty
+   years, so it needs no explaining. */
+.rv-grip::before,
+.rv-grip::after {
+  content: ''; position: absolute; right: 3px;
+  height: 1.5px; border-radius: 1px;
+  background: var(--rv-muted);
+  transform: rotate(-45deg); transform-origin: right center;
+}
+.rv-grip::before { bottom: 4px; width: 10px; }
+.rv-grip::after  { bottom: 8px; width: 5px; }
+/* Hidden until the card is in play, so a column of cards is not a column of
+   grips. Always shown once the card HAS been resized, because then it is the
+   control that undoes it. */
+.rv-card:hover .rv-grip,
+.rv-card.active .rv-grip,
+.rv-card.rv-sized .rv-grip { opacity: .5; }
+.rv-grip:hover { opacity: 1; }
+
+/* Pulled bigger by hand. The height is now the author's, not the content's, so
+   the body has to become the part that flexes, and the clamp has to go, since
+   the whole reason to make a card taller is to see more than five lines of it. */
+.rv-card.rv-sized { display: flex; flex-direction: column; }
+.rv-card.rv-sized .rv-card-head { flex: none; }
+.rv-card.rv-sized:not(.open) .rv-card-text,
+.rv-card.rv-sized .rv-card-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+/* Same for the editor: "expand it to make it large" is mostly asked for while
+   WRITING a long note, not while reading one back. */
+.rv-card.rv-sized textarea { flex: 1 1 auto; min-height: 0; resize: none; }
+.rv-card.rv-sized .rv-stamp,
+.rv-card.rv-sized .rv-actions { flex: none; }
+
+/* ---- Labels ------------------------------------------------------------- */
+/*
+   What the note is ABOUT. A small fixed set beats free tagging for two people
+   reviewing together: no admin, and the groupings stay comparable week to week.
+*/
+.rv-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 19px; padding: 0 7px 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--rv-line);
+  background: var(--rv-sunken);
+  font: 600 9.5px/1 var(--rv-font);
+  letter-spacing: .3px; text-transform: uppercase;
+  color: var(--rv-text);
+  white-space: nowrap;
+}
+.rv-tag i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Not a label: this one says which DATASET a note was written against, so it
+   borrows the tag shape but not its voice, no colour dot, and an outline that
+   reads as a caveat rather than a category. */
+.rv-variant {
+  border-style: dashed;
+  color: var(--rv-muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.rv-tag-pick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.rv-tag-pick .rv-tag { cursor: pointer; opacity: .5; }
+.rv-tag-pick .rv-tag:hover { opacity: .85; }
+.rv-tag-pick .rv-tag.on { opacity: 1; border-color: var(--rv-text); background: var(--rv-hover); }
+
+/* ---- Byline and sign-off ------------------------------------------------ */
+
+/* ONE SHAPE, IN BOTH PLACES: the head says what the note is and what can be
+   done to it, the note has the width below, the byline says who and when. */
+.rv-card-head .rv-card-tools {
+  margin-left: auto;
+  flex: none;
+  gap: 1px;
+  opacity: .5;
+  transition: opacity .18s var(--rv-ease);
+}
+.rv-card:hover .rv-card-head .rv-card-tools,
+.rv-card:focus-within .rv-card-head .rv-card-tools,
+.rv-card.active .rv-card-head .rv-card-tools { opacity: 1; }
+
+.rv-stamp {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px;
+  font: 500 10.5px/1.45 var(--rv-font);
+  color: var(--rv-muted);
+}
+.rv-stamp b { color: var(--rv-text); font-weight: 600; }
+
+.rv-agreed {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(31,95,191,.14);
+  border: 1.5px solid rgba(31,95,191,.5);
+  font: 600 11px/1.3 var(--rv-font);
+  color: #9FC0F0;
+}
+
+/* ---- Small controls ----------------------------------------------------- */
+
+.rv-icon {
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 6px;
+  background: transparent;
+  color: var(--rv-muted);
+  cursor: pointer;
+}
+.rv-icon { transition: background .18s var(--rv-ease), color .18s var(--rv-ease); }
+.rv-icon:hover { background: var(--rv-hover); color: #fff; }
+.rv-icon svg { width: 13px; height: 13px; }
+.rv-icon.on  { color: var(--rv-done); }
+.rv-icon.dec { color: var(--rv-decision); }
+
+/* Delete sits in the same row as archive, edit and done, and is the only one of
+   them that cannot be undone. It stays quiet at rest, a row of red buttons
+   would read as a row of warnings, and commits to red the moment the pointer
+   is on it, which is the instant it matters. */
+.rv-icon.danger:hover { background: #C0392B; color: #fff; }
+
+.rv-card textarea,
+.rv-row textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  background: var(--rv-field);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 9px;
+  padding: 8px 9px;
+  color: #fff;
+  font: 400 12.5px/1.5 var(--rv-font);
+}
+.rv-card textarea:focus,
+.rv-row textarea:focus { outline: 0; border-color: var(--rv-accent); }
+
+.rv-actions {
+  display: flex; align-items: center; gap: 7px;
+  margin-top: 8px;
+}
+.rv-actions .rv-hint {
+  margin-right: auto;
+  font: 500 10px/1 var(--rv-font);
+  color: var(--rv-muted);
+}
+
+.rv-mini {
+  font: 600 11.5px/1 var(--rv-font);
+  border-radius: 8px;
+  border: 1.5px solid var(--rv-line);
+  background: var(--rv-sunken);
+  color: var(--rv-text);
+  padding: 0 11px; height: 28px;
+  cursor: pointer;
+}
+.rv-mini { transition: background .18s var(--rv-ease), border-color .18s var(--rv-ease), color .18s var(--rv-ease); }
+.rv-mini:hover { background: #262b31; color: #fff; }
+.rv-mini.primary { background: var(--rv-accent); border-color: var(--rv-accent); color: var(--rv-accent-ink); }
+.rv-mini.primary:hover { filter: brightness(1.08); }
+.rv-mini.danger { border-color: #7a3b34; color: #E7A79E; }
+.rv-mini.danger:hover { background: #3a201c; color: #fff; }
+
+/* Undo the click that put this marker here. Quiet, borderless, muted, because
+   it sits next to Save and the two are not equals: one finishes the note, the
+   other says the click was a mistake. It turns red on approach so that pressing
+   it is still a deliberate act. */
+.rv-discard { border-color: transparent; background: transparent; color: var(--rv-muted); }
+.rv-discard:hover { background: #3a201c; border-color: #7a3b34; color: #fff; }
+
+/* Save is held until the note has an author. It has to READ as waiting rather
+   than broken, so it keeps its shape and loses its colour. */
+.rv-mini:disabled,
+.rv-mini.primary:disabled,
+.rv-mini.primary:disabled:hover {
+  background: var(--rv-sunken);
+  border-color: var(--rv-line);
+  color: var(--rv-muted);
+  cursor: not-allowed;
+}
+
+/* The name asked for inside a note, rather than at the bottom of the drawer.
+   Same row as the drawer's, one size down and boxed off, so it reads as a
+   question the card is asking and not as part of the note. */
+.rv-card .rv-who,
+.rv-row .rv-who {
+  margin: 0 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--rv-line);
+}
+.rv-card .rv-who input,
+.rv-row .rv-who input { height: 28px; }
+
+/* ---- Drawer ------------------------------------------------------------- */
+
+.rv-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: 380px; max-width: 92vw;
+  background: var(--rv-panel);
+  backdrop-filter: var(--rv-blur);
+  border-left: 1.5px solid var(--rv-line);
+  box-shadow: -24px 0 60px -30px rgba(0,0,0,.9);
+  z-index: 80;
+  display: flex; flex-direction: column;
+  transform: translateX(101%);
+  /* Slower than it was, and on a curve that arrives rather than stops. A panel
+     this size crossing 380px in 240ms reads as a flash; the extra 140ms is what
+     makes it a thing that slid out. */
+  transition: transform .38s var(--rv-ease);
+  font-family: var(--rv-font);
+}
+.rv-drawer.open { transform: none; }
+
+.rv-drawer-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 16px 12px;
+  border-bottom: 1.5px solid var(--rv-line);
+}
+.rv-drawer-head h2 {
+  margin: 0; margin-right: auto;
+  font: 700 15px/1.2 var(--rv-font);
+  color: #fff; letter-spacing: -.2px;
+}
+
+/* `flex: none`, on everything above the list. The drawer is a flex column and
+   only its body was told to grow, which leaves every other row free to SHRINK:
+   in a tall panel there is slack and nothing does, and in a short one, a sheet
+   on a phone, the filters gave up their height first and the chips were
+   sliced in half. Wrapping for the same reason, five chips across 390px. */
+.rv-filters {
+  display: flex; flex: none; flex-wrap: wrap;
+  gap: 6px; padding: 12px 16px 0;
+}
+.rv-drawer-head, .rv-filters-tags, .rv-drawer .rv-search { flex: none; }
+.rv-chip {
+  font: 600 11.5px/1 var(--rv-font);
+  border: 1.5px solid var(--rv-line);
+  background: transparent; color: var(--rv-muted);
+  border-radius: 999px; padding: 0 11px; height: 27px;
+  cursor: pointer;
+}
+.rv-chip { transition: background .18s var(--rv-ease), border-color .18s var(--rv-ease), color .18s var(--rv-ease); }
+.rv-chip:hover { color: #fff; }
+.rv-chip.on { background: var(--rv-text); border-color: var(--rv-text); color: var(--rv-sunken); }
+
+/* A second, independent axis. Status says how far along a note is; the label
+   says what it is about. They AND together, so "open Copy notes" is one thought
+   expressed in two rows rather than a combinatorial list of chips. */
+.rv-filters-tags {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  padding: 9px 16px 0;
+}
+.rv-filters-tags .rv-tag { cursor: pointer; opacity: .5; }
+.rv-filters-tags .rv-tag:hover { opacity: .85; }
+.rv-filters-tags .rv-tag.on { opacity: 1; border-color: var(--rv-text); background: var(--rv-hover); }
+.rv-filters-tags .rv-tag.empty { opacity: .22; cursor: default; }
+.rv-filters-tags .rv-tag b { font-weight: 700; opacity: .6; margin-left: 2px; }
+.rv-filters-tags .rv-clear {
+  border: 0; background: none; cursor: pointer;
+  font: 600 9.5px/19px var(--rv-font);
+  letter-spacing: .3px; text-transform: uppercase;
+  color: var(--rv-accent);
+  padding: 0 2px;
+}
+
+.rv-drawer-body { flex: 1 1 auto; overflow-y: auto; padding: 12px 16px 20px; }
+
+.rv-group {
+  font: 700 10.5px/1 var(--rv-font);
+  letter-spacing: .8px; text-transform: uppercase;
+  color: var(--rv-muted);
+  margin: 16px 0 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.rv-group::after { content: ""; flex: 1; height: 1px; background: var(--rv-line); }
+.rv-group:first-child { margin-top: 2px; }
+
+.rv-row {
+  position: relative;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+}
+/* A row is built like a card: what the note IS and what can be done to it on
+   one line, the note underneath with the whole width, the date below that. */
+.rv-row-head { display: flex; align-items: flex-start; gap: 8px; min-height: 29px; }
+.rv-row-head .rv-card-tools { margin-top: 1px; }
+.rv-row.editing { flex-direction: row; gap: 9px; }
+
+/* THE WORDS GET THE WIDTH.
+
+   Six icons in a column beside the text cost 150px of a 380px panel, so every
+   note wrapped at about half the width it had: three ragged lines of "This row
+   is too tight against the one above it" beside six buttons nobody was reaching
+   for. The list is for READING, so the icons went up onto the head with the
+   number and the sentence got the whole width underneath.
+
+   Quiet at rest, full strength on the row the pointer is on: a list you scan
+   should not have to be poked to show what it can do, and it should not shout
+   six times per note either. */
+.rv-row-head .rv-card-tools {
+  margin-left: auto;
+  flex: none;
+  gap: 1px;
+  opacity: .5;
+  transition: opacity .18s var(--rv-ease);
+}
+.rv-row:hover .rv-card-tools,
+.rv-row:focus-within .rv-card-tools,
+.rv-row.active .rv-card-tools { opacity: 1; }
+
+/* The number, with the face tucked under its corner. One mark rather than two
+   circles in a row: a marker and the person who dropped it belong together. */
+.rv-id {
+  position: relative; flex: none;
+  display: block;
+  width: 31px; height: 29px;
+}
+.rv-id .rv-num { position: absolute; left: 0; top: 0; }
+/* Below and to the right, far enough out that it clips the corner of the
+   number rather than the digit in the middle of it. */
+.rv-id .rv-avatar {
+  position: absolute; left: 14px; top: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 0 0 2px var(--rv-surface);
+}
+.rv-row:hover .rv-id .rv-avatar,
+.rv-row.active .rv-id .rv-avatar,
+.rv-row.editing .rv-id .rv-avatar {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 0 0 2px #23272d;
+}
+.rv-row { transition: background .18s var(--rv-ease), border-color .18s var(--rv-ease); }
+.rv-row:hover { background: #23272d; border-color: var(--rv-line); }
+.rv-row.active,
+.rv-row.editing { background: #23272d; border-color: var(--rv-accent); }
+.rv-row.jumpable { cursor: pointer; }
+.rv-row.jumpable:hover { border-color: var(--rv-accent); }
+.rv-row.done .rv-row-text { text-decoration: line-through; color: var(--rv-muted); }
+.rv-row.archived { opacity: .5; }
+
+.rv-row-text {
+  flex: 1; min-width: 0;
+  font: 400 12.5px/1.5 var(--rv-font);
+  color: var(--rv-text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.rv-row-when {
+  display: block; margin-top: 3px;
+  font: 500 10px/1 var(--rv-font);
+  color: var(--rv-muted);
+}
+
+/* ---- Settings -------------------------------------------------------------
+   Over the list, not under it. What you have written is one thing; what this
+   notebook is, who you are, what leaves it, what gets thrown away, is
+   another, and it was living as a footer under every reading of the list.
+
+   It covers the panel whole, head included, and brings its own head with a way
+   back. That is cheaper than measuring where the list starts, and it is also
+   the more honest picture: you are not looking at the notes right now.
+*/
+.rv-sheet {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column;
+  background: var(--rv-surface);
+  opacity: 0; pointer-events: none;
+  transform: translateX(7%);
+  transition: transform .3s var(--rv-ease), opacity .2s var(--rv-ease);
+}
+.rv-sheet.open { opacity: 1; pointer-events: auto; transform: none; }
+
+.rv-sheet-body { flex: 1 1 auto; overflow-y: auto; padding: 14px 16px 22px; }
+.rv-sheet h3 {
+  margin: 20px 0 9px;
+  font: 700 10px/1 var(--rv-font);
+  letter-spacing: .6px; text-transform: uppercase;
+  color: var(--rv-muted);
+}
+.rv-sheet-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.rv-sheet .rv-hint {
+  margin: 9px 0 0;
+  font: 400 11px/1.5 var(--rv-font);
+  color: var(--rv-muted);
+  text-wrap: pretty;
+}
+.rv-sheet .rv-name-row { margin-bottom: 0; }
+.rv-name-row {
+  width: 100%;
+  display: flex; align-items: center; gap: 7px;
+  margin-bottom: 9px;
+}
+.rv-name-row label {
+  font: 600 10px/1 var(--rv-font);
+  letter-spacing: .5px; text-transform: uppercase;
+  color: var(--rv-muted);
+  flex: none;
+}
+.rv-name-row input {
+  flex: 1; height: 30px;
+  background: var(--rv-field);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 8px;
+  padding: 0 9px;
+  color: #fff;
+  font: 500 12px var(--rv-font);
+}
+.rv-name-row input:focus { outline: 0; border-color: var(--rv-accent); }
+.rv-name-row input.want { border-color: var(--rv-accent); }
+.rv-name-row input.rv-locked { color: var(--rv-muted); border-style: dashed; }
+
+/* Signed in or not, where the host offers accounts. */
+.rv-account {
+  display: flex; align-items: center; gap: 8px;
+  margin: -2px 0 12px;
+  font: 500 11px/1.35 var(--rv-font); color: var(--rv-muted);
+}
+.rv-account[hidden] { display: none; }
+.rv-account-said { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rv-who-signin {
+  flex: none; border: 0; background: none; padding: 0 2px; cursor: pointer;
+  font: 600 11px/1 var(--rv-font); color: var(--rv-accent);
+}
+.rv-who-signin:hover { text-decoration: underline; }
+/* A note from somebody who was not signed in, where there are accounts. */
+.rv-guest {
+  font: 600 10px/1 var(--rv-font); color: var(--rv-muted);
+  border: 1px solid var(--rv-line, rgba(127,127,127,.35)); border-radius: 99px; padding: 2px 6px;
+}
+
+/* ---- Email about your notes ----------------------------------------------- */
+/*
+   The Notifications section. The address is one field-shaped box in every
+   state: an address to type, one waiting to be confirmed, or one that is on.
+   The section only exists when the store has a notifier behind it.
+*/
+.rv-mail {
+  width: 100%;
+  display: flex; flex-wrap: wrap; gap: 7px;
+}
+.rv-mail-box {
+  width: 100%; min-width: 0; height: 30px;
+  display: flex; align-items: center; gap: 2px;
+  background: var(--rv-field);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 8px;
+  padding: 0 3px 0 9px;
+  transition: border-color .18s var(--rv-ease), opacity .18s var(--rv-ease);
+}
+.rv-mail-box:focus-within { border-color: var(--rv-accent); }
+.rv-mail-box.busy { opacity: .55; pointer-events: none; }
+.rv-mail-box input {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; outline: 0; padding: 0;
+  background: transparent;
+  color: #fff;
+  font: 500 12px var(--rv-font);
+}
+.rv-mail-go.ready { color: var(--rv-accent); }
+.rv-mail-to {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 500 12px/1 var(--rv-font);
+  color: var(--rv-text);
+}
+.rv-mail-state {
+  flex: none;
+  margin: 0 4px 0 6px;
+  font: 700 9.5px/1 var(--rv-font);
+  letter-spacing: .04em; text-transform: uppercase;
+  color: var(--rv-accent);
+  cursor: default;
+}
+.rv-mail-state.on { color: var(--rv-ok); }
+.rv-mail-state.paused { color: var(--rv-muted); }
+.rv-mail-note {
+  width: 100%;
+  margin: -2px 0 0;
+  font: 400 11px/1.5 var(--rv-font);
+  color: var(--rv-muted);
+}
+.rv-mail-note.rv-mail-error { color: #E7A79E; }
+html[data-sn-theme="light"] .rv-mail-note.rv-mail-error { color: #B3261E; }
+
+
+
+/* There is no scrim. All notes is a side panel, not a modal: it used to darken
+   the page and take every pointer event behind it, which left the prototype
+   frozen for exactly as long as the notes about it were open. */
+
+/* ---- Standing down ------------------------------------------------------ */
+/*
+   `rv-off` is the layer switched off, and it is now only for a host that asked
+   for that by name (`phone: false`). Everything of the layer's own goes; see
+   the note in notefix.js on why the toolbar, which belongs to the host, has to
+   go with it.
+*/
+.rv-off .rv-pin-layer,
+.rv-off .rv-ink,
+.rv-off .rv-cards,
+.rv-off .rv-leaders,
+.rv-off .rv-drawer { display: none !important; }
+
+/* ---- Phone --------------------------------------------------------------- */
+/*
+   notefix.js puts `rv-phone` on <html> below the host's mobile breakpoint.
+   THE SAME TOOL, NOT A SMALLER ONE. Everything works: pin, draw, read, reply,
+   resolve. What changes is the shape of the two pieces that were drawn for a
+   desk, and one assumption that a phone cannot meet.
+
+   The assumption is HOVER. The toolbar parks off the edge and comes back when
+   it is reached for, which is a lovely thing with a pointer and nothing at all
+   with a thumb: there is no reaching, only arriving. So on a phone it stands
+   still, and the rules for that are in shells.css and notefix-embed.css, next
+   to the parking they undo.
+
+   The shape is ALL NOTES, which comes up from the bottom rather than in from
+   the side. Almost none of that is here: notefix.js stamps both docks as
+   `bottom` on a phone and the per-edge rules above, which the harness and the
+   embed already follow for their own toolbars, do the work. What is left is
+   what a sheet is and a side panel is not.
+
+   The cards need nothing either. `cardsMode()` already put them in the drawer
+   at any width under about 1070px, gutters being 268px each, so a phone was
+   always going to read its notes in the list.
+*/
+html.rv-phone {
+  /* Taller than a desktop's bottom panel. There, the panel is one way of
+     looking at notes and the prototype above it is the point; here it is the
+     only way, and 46vh of a phone is eleven lines.
+
+     `--rv-sheet-max` is the KEYBOARD, written by notefix.js from
+     visualViewport: iOS does not shrink the layout viewport when the keyboard
+     comes up, so without it a 70dvh sheet keeps its height and puts the box
+     you are typing in behind the keys. Unset, which is every desktop and any
+     browser without visualViewport, `min()` simply ignores it. */
+  --rv-sheet-h: min(70vh, 640px);
+  /* `dvh` second, so anything that has not heard of it keeps the line above:
+     on a phone `vh` is the viewport with the browser's own chrome pretending
+     not to be there, which puts the last 90px of a bottom sheet behind the
+     address bar. */
+  --rv-sheet-h: min(70dvh, 640px, var(--rv-sheet-max, 100vh));
+}
+.rv-phone .rv-cards,
+.rv-phone .rv-leaders { display: none !important; }
+
+/* A hover tooltip on a touch screen is a label that appears after the button
+   has already been pressed, and then stays. */
+.rv-phone .rv-tip { display: none !important; }
+
+/* ONE PANEL, NOT TWO.
+
+   The toolbar stands along the bottom of a phone, so when All notes comes up
+   it arrives underneath it, and the first attempt left them looking like two
+   separate slabs stacked up: a rounded sheet with its own grab bar, and a
+   rounded bar sitting on top of it in a slightly different grey.
+
+   They are one thing. The tools belong to the notes on a phone, the way they
+   belong to the page on a desk. So the SHEET loses its rounded top and its
+   grab bar, the TOOLBAR takes them (in shells.css and notefix-embed.css,
+   which own it), and both are painted in the same glass. What comes up is a
+   single panel with a row of tools across the top of it.
+
+   `html.rv-phone`, not `.rv-phone`: the per-edge rules above are written
+   `html[data-sn-panel="bottom"] .rv-drawer`, which an element and an attribute
+   make exactly as specific as two classes. Matching that weight and coming
+   after them is what lets the phone have the last word. */
+html.rv-phone .rv-drawer {
+  border-radius: 0;
+  /* The keyboard again: the sheet sits on top of it rather than under it.
+     `--rv-kb` is 0 whenever there is no keyboard, which is most of the time. */
+  bottom: var(--rv-kb, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* No home-bar padding while the keyboard is up: the sheet is no longer at the
+   bottom of the screen, so the inset is padding against nothing. */
+html.rv-phone.rv-keys .rv-drawer { padding-bottom: 0; }
+
+/* 340px columns in a 390px sheet is one column with a gap down the side of
+   it. On a phone the list simply runs down. */
+html.rv-phone .rv-drawer-body { columns: auto; }
+
+/* ---- The header, tightened -----------------------------------------------
+   16px of air above and below a 15px word is right on a desk, where the panel
+   is one thing among several and the room around its title is what separates
+   them. On a phone the panel is the screen, the toolbar is already 61px of it,
+   and a header at that size was spending a tenth of everything on the word
+   "Settings". The word is still there; the room around it is not. */
+html.rv-phone .rv-drawer-head {
+  padding: 7px 8px 7px 14px;
+  gap: 4px;
+}
+html.rv-phone .rv-drawer-head h2 { font-size: 14.5px; }
+html.rv-phone .rv-sheet-body { padding: 10px 14px 20px; }
+
+/* Settings, on a phone, is a name and a fold or two, and a panel standing 70%
+   of the screen tall around them is mostly empty dark glass. So while it is
+   open the panel is the settings: they come into the flow and give it their
+   height, and the list they were covering is taken out of it rather than left
+   underneath deciding how tall the panel is. */
+html.rv-phone .rv-drawer:has(.rv-sheet.open) {
+  height: auto;
+  max-height: var(--rv-sheet-h);
+}
+html.rv-phone .rv-drawer:has(.rv-sheet.open) > :not(.rv-sheet) { display: none; }
+html.rv-phone .rv-sheet.open {
+  position: relative;
+  inset: auto;
+  min-height: 0;
+}
+
+/* ---- The sheet that is one note ------------------------------------------
+   Placing a mark with no gutters has to put the note somewhere, and on a
+   phone that was the whole panel: filters, search, every note anybody has
+   ever left, and the empty box you actually asked for at the bottom of it.
+   Somebody pointed at a row and got a filing cabinet.
+
+   So while it is holding a new note it IS that note. notefix.js puts `rv-one`
+   on the panel and takes it off the moment the note is sent, taken back, or
+   All notes is asked for by name; see sheetForNote there. Everything that
+   belongs to the list goes, and the panel shrinks to what is left rather than
+   standing 70% of the screen tall around one textarea. */
+html.rv-phone .rv-drawer.rv-one {
+  height: auto;
+  max-height: var(--rv-sheet-h);
+  /* Its corners back: the toolbar is what squared the top off, and the
+     toolbar goes away while this is a note (shells.css, notefix-embed.css). */
+  border-radius: 18px 18px 0 0;
+}
+html.rv-phone .rv-drawer.rv-one .rv-filters,
+html.rv-phone .rv-drawer.rv-one .rv-filters-tags,
+html.rv-phone .rv-drawer.rv-one .rv-search,
+html.rv-phone .rv-drawer.rv-one .rv-group,
+html.rv-phone .rv-drawer.rv-one .rv-empty,
+html.rv-phone .rv-drawer.rv-one .rv-conn-notice,
+html.rv-phone .rv-drawer.rv-one .rv-row:not(.rv-only) { display: none !important; }
+/* The one row left is the point of the panel, so it does not need a border
+   drawing attention to itself, and the body does not need to scroll. */
+html.rv-phone .rv-drawer.rv-one .rv-drawer-body { overflow: visible; padding-top: 4px; }
+
+/* 16px, WHICH IS NOT A DESIGN DECISION.
+
+   Below 16px, iOS Safari zooms the whole page in when a field takes focus,
+   and it does not zoom back out. Tapping "Add a note" threw the reader into a
+   magnified page they then had to pinch their way out of, every time, which is
+   a worse first impression of the tool than not having it.
+
+   So every field the layer owns is 16px on a phone. It is bigger than the
+   design wants and smaller than the alternative, which is `maximum-scale=1` on
+   the host's own viewport tag: that is not ours to write, and it takes pinch
+   zoom away from the whole site to fix a box in the corner of it. */
+html.rv-phone .rv-drawer input,
+html.rv-phone .rv-drawer textarea,
+html.rv-phone .rv-drawer select,
+html.rv-phone .rv-modal input,
+html.rv-phone .rv-modal textarea,
+html.rv-phone .rv-card input,
+html.rv-phone .rv-card textarea { font-size: 16px; }
+/* The name line sits beside the note it belongs to, so it keeps its place in
+   the hierarchy by weight rather than by being the one thing still small
+   enough to zoom. */
+html.rv-phone .rv-who-inline input { height: 30px; }
+html.rv-phone .rv-search { height: 40px; }
+
+/* 44px, the size of a fingertip, for the things that are pressed most. The
+   desk sizes are drawn for a cursor, which is one pixel. */
+.rv-phone .rv-icon { width: 34px; height: 34px; }
+.rv-phone .rv-icon svg { width: 16px; height: 16px; }
+.rv-phone .rv-chip { padding: 8px 12px; }
+.rv-phone .rv-card-tools { gap: 4px; }
+/* The row's tools are revealed by hover on a desk, which on a phone means
+   revealed by nothing. */
+.rv-phone .rv-row-head .rv-card-tools,
+.rv-phone .rv-card-head .rv-card-tools { opacity: 1; }
+
+/* The armed bar sits at the top, where it is out of the way of both thumbs and
+   away from the sheet that is about to come up.
+
+   ACROSS THE SCREEN, AND ON TWO ROWS. Centred on a 390px phone it held a tool
+   strip, a sentence, Done and Cancel in one line, and Cancel went off the edge
+   of the screen. So it spans the width, the buttons keep the top row, and the
+   line of words goes underneath them where there is room for it. */
+html.rv-phone .rv-armbar {
+  left: 8px; right: 8px;
+  flex-wrap: wrap; justify-content: center;
+  gap: 8px;
+  padding: 8px 10px;
+  transform: translate(0, -14px) scale(.97);
+}
+html.rv-phone .rv-armbar.on { transform: none; }
+html.rv-phone .rv-arm-hint {
+  order: 3; flex: 1 0 100%;
+  text-align: center;
+  white-space: normal;
+  color: var(--rv-muted);
+}
+html.rv-phone .rv-arm-stop { height: 30px; padding: 0 12px; margin-left: auto; }
+html.rv-phone .rv-toolset { margin-right: auto; }
+
+.rv-empty {
+  margin: 0;
+  padding: 26px 4px;
+  font: 400 12.5px/1.6 var(--rv-font);
+  color: var(--rv-muted);
+  text-wrap: pretty;
+}
+
+
+
+/* ---- Tooltips ------------------------------------------------------------ */
+/*
+   Drawn by notefix.js into one floating element on <body>, not by a
+   pseudo-element on each button. A pseudo-element is painted inside its own
+   element's box, so every clipping or scrolling ancestor clips the tooltip with
+   it: All notes is `overflow: clip`, the settings sheet scrolls, and a card is
+   268px wide. They were cut off in all three.
+*/
+.rv-tip {
+  position: fixed; z-index: 140;
+  max-width: 260px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(12,14,17,.98);
+  border: 1px solid var(--rv-line);
+  box-shadow: 0 12px 28px -12px rgba(0,0,0,.9);
+  color: var(--rv-text);
+  font: 600 11.5px/1.45 var(--rv-font);
+  letter-spacing: .01em;
+  text-align: left;
+  text-wrap: pretty;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity .13s var(--rv-ease), transform .16s var(--rv-ease);
+}
+.rv-tip.on { opacity: 1; transform: none; }
+
+/* ---- Asking ------------------------------------------------------------- */
+/*
+   What `confirm()` used to be. This one IS modal, it is a question, and there
+   is nothing else to do until it is answered, which is the opposite of the
+   rule All notes follows, and the difference is the point: a panel you work
+   beside, a question you answer.
+*/
+.rv-modal {
+  position: fixed; inset: 0; z-index: 110;
+  display: grid; place-items: center;
+  padding: 20px;
+  background: rgba(8,10,12,.62);
+  backdrop-filter: blur(3px);
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s var(--rv-ease);
+}
+.rv-modal.open { opacity: 1; pointer-events: auto; }
+
+.rv-dialog {
+  width: 100%; max-width: 380px;
+  background: var(--rv-surface);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 16px;
+  padding: 20px 20px 16px;
+  box-shadow: 0 40px 80px -30px rgba(0,0,0,.95);
+  font-family: var(--rv-font);
+  transform: translateY(10px) scale(.97);
+  transition: transform .28s var(--rv-spring);
+}
+.rv-modal.open .rv-dialog { transform: none; }
+
+.rv-dialog h3 {
+  margin: 0 0 8px;
+  font: 700 15.5px/1.3 var(--rv-font);
+  color: #fff; letter-spacing: -.2px;
+}
+.rv-dialog p {
+  margin: 0;
+  font: 400 12.5px/1.6 var(--rv-font);
+  color: var(--rv-muted);
+  text-wrap: pretty;
+}
+/* Where a note would go, shown rather than listed.
+   Three equal tiles, because the three are equal: nothing here is a
+   recommendation, and a row that favoured one would be making a choice on
+   somebody's behalf. The marks are the neutral ones the marketing site uses
+   for the same three things, never the real logos -- an approximated brand
+   reads as a cheap imitation of it. */
+.rv-conn-art { margin: 14px 0 2px; }
+.rv-conns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+/* The second row is the quieter one: how people hear, not where the work goes.
+   Two across a width built for three made them the BIGGEST thing in the
+   dialog, which said the opposite -- so they lie down instead, mark beside
+   name, shallower than the tiles above. Same family, less weight. */
+.rv-conns-2 { grid-template-columns: repeat(2, 1fr); }
+.rv-conns-2 .rv-conn-tile {
+  flex-direction: row; justify-content: center; gap: 8px;
+  padding: 9px 10px;
+}
+.rv-conns-2 .rv-conn-tile svg { width: 17px; height: 17px; }
+/* Specific enough to beat `.rv-dialog p`, which sets the body type. Not
+   !important: this is a paragraph in a dialog, and the dialog is allowed to
+   have opinions about paragraphs. */
+.rv-dialog .rv-conn-and {
+  margin: 9px 0 7px;
+  text-align: center;
+  font: 400 11px/1.3 var(--rv-font);
+  color: var(--rv-muted);
+  opacity: .85;
+}
+.rv-conn-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 13px 6px 11px;
+  border: 1.5px solid var(--rv-line);
+  border-radius: 10px;
+  background: var(--rv-sunken);
+  text-align: center;
+}
+.rv-conn-tile svg {
+  width: 22px; height: 22px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round;
+  color: var(--rv-accent);
+}
+.rv-conn-tile span {
+  font: 500 11.5px/1 var(--rv-font);
+  color: var(--rv-text);
+  letter-spacing: -.01em;
+}
+/* On a phone the dialog is narrow enough that three columns would break the
+   words. One column each, still tiles, still a picture. */
+@media (max-width: 380px) {
+  .rv-conns { grid-template-columns: 1fr; gap: 6px; }
+  .rv-conn-tile { flex-direction: row; justify-content: flex-start; padding: 9px 12px; gap: 10px; }
+}
+
+.rv-dialog-actions {
+  display: flex; justify-content: flex-end; gap: 8px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.rv-dialog-actions .rv-mini { white-space: nowrap; }
+/* The one button here that cannot be undone says so in the only way a button
+   can: it is the red one, and it is the one the keyboard lands on, because a
+   dialog you have to read is a dialog whose default should be the thing you
+   came to do. */
+.rv-mini.solid-danger {
+  background: #C0392B; border-color: #C0392B; color: #fff;
+}
+.rv-mini.solid-danger:hover { background: #d4462f; border-color: #d4462f; }
+
+/* ---- Saying ------------------------------------------------------------- */
+/*
+   One line at the foot of the screen. It exists because of a specific hole:
+   marking a note done in an Open list removes the row, so the ONE thing the
+   reviewer just did is the one thing with nothing left on screen to show for
+   it. The line says what happened and carries the undo.
+*/
+.rv-toast {
+  position: fixed; z-index: 115;
+  left: 50%; bottom: 26px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 14px;
+  background: rgba(12,14,17,.97);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 12px;
+  box-shadow: 0 22px 50px -22px rgba(0,0,0,.95);
+  font: 600 12.5px/1 var(--rv-font);
+  color: var(--rv-text);
+  opacity: 0; pointer-events: none;
+  transform: translate(-50%, 14px);
+  transition: opacity .22s var(--rv-ease), transform .3s var(--rv-spring);
+}
+.rv-toast.open { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.rv-toast-do {
+  height: 28px; padding: 0 11px;
+  border: 1.5px solid var(--rv-line); border-radius: 8px;
+  background: transparent; color: var(--rv-accent);
+  font: 700 11.5px/1 var(--rv-font);
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), color .18s var(--rv-ease);
+}
+.rv-toast-do:hover { background: var(--rv-accent); border-color: var(--rv-accent); color: var(--rv-accent-ink); }
+
+/* ---- Arriving and leaving ------------------------------------------------ */
+
+/* A pin that was not on the glass a moment ago fades onto it. Opacity only:
+   the transform is spoken for twice over. */
+@keyframes rv-pin-in { from { opacity: 0; } to { opacity: 1; } }
+.rv-pin.rv-in { animation: rv-pin-in .26s var(--rv-ease) both; }
+
+/* A card is placed beside its pin, so it comes from slightly under it. */
+@keyframes rv-card-in {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+.rv-card { animation: rv-card-in .22s var(--rv-ease) both; }
+
+/* The list comes in from the top, a row at a time, the delay is set per row
+   in renderDrawer and capped at eight. */
+@keyframes rv-row-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+.rv-drawer.open .rv-row { animation: rv-row-in .24s var(--rv-ease) both; }
+
+/* Marked done, seen to be marked done, and only then gone. The row holds its
+   new state for a beat, struck through, the tick filled in, before it
+   collapses, because the whole complaint was that it simply vanished. */
+.rv-row.rv-row-changed {
+  animation: none;
+  transition: background .22s var(--rv-ease), color .22s var(--rv-ease),
+              border-color .22s var(--rv-ease), opacity .22s var(--rv-ease);
+  background: rgba(14,138,71,.14);
+  border-color: var(--rv-done);
+}
+.rv-row.rv-row-changed .rv-icon.on { color: var(--rv-done); }
+.rv-row.rv-row-leaving {
+  /* Height as well as opacity: a row that fades but keeps its space leaves a
+     hole in the list, which reads as a bug rather than as a departure. */
+  overflow: hidden;
+  max-height: 0 !important;
+  min-height: 0;
+  padding-top: 0; padding-bottom: 0;
+  margin-bottom: 0;
+  opacity: 0;
+  border-width: 0;
+  transition: max-height .34s var(--rv-ease), opacity .2s ease,
+              padding .34s var(--rv-ease), border-width .2s linear;
+}
+.rv-row { max-height: 400px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-pin.rv-in, .rv-card, .rv-drawer.open .rv-row { animation: none; }
+  .rv-armbar, .rv-modal, .rv-dialog, .rv-toast, .rv-tip { transition: none; }
+}
+
+/* ---- Where the panel is docked ------------------------------------------- */
+/*
+   The panel is a side panel by default and can be moved to either side or to
+   the foot of the window. Four rules per edge and no JavaScript: notefix.js
+   stamps `data-sn-panel` on <html> and this decides what that means. The
+   harness does the same for its own toolbar in shells.css.
+
+   `.rv-drawer.open { transform: none }` is what opens it whichever edge it is
+   on, so each dock only has to say where it comes FROM.
+*/
+html[data-sn-panel="left"] .rv-drawer {
+  right: auto; left: 0;
+  border-left: 0; border-right: 1.5px solid var(--rv-line);
+  box-shadow: 24px 0 60px -30px rgba(0,0,0,.9);
+  transform: translateX(-101%);
+}
+html[data-sn-panel="bottom"] .rv-drawer {
+  top: auto; left: 0; right: 0;
+  width: auto; max-width: none;
+  height: var(--rv-sheet-h);
+  border-left: 0; border-top: 1.5px solid var(--rv-line);
+  box-shadow: 0 -24px 60px -30px rgba(0,0,0,.9);
+  transform: translateY(101%);
+}
+/* Along the bottom there is width to spare and no height: the list runs in
+   columns rather than down a 380px column that is now 420px tall. */
+html[data-sn-panel="bottom"] .rv-drawer-body {
+  columns: 340px; column-gap: 14px;
+}
+html[data-sn-panel="bottom"] .rv-row { break-inside: avoid; margin-bottom: 6px; }
+/* A heading at the foot of a column with its notes in the next one is a heading
+   that has lost its list. */
+html[data-sn-panel="bottom"] .rv-group { break-after: avoid; break-inside: avoid; }
+
+/* Open is open, whichever edge it came from. These have to be written per dock:
+   `html[data-sn-panel="left"] .rv-drawer` outranks a bare `.rv-drawer.open`, so
+   without them the panel that was told where to live is told to stay there. */
+html[data-sn-panel="left"] .rv-drawer.open,
+html[data-sn-panel="right"] .rv-drawer.open,
+html[data-sn-panel="bottom"] .rv-drawer.open { transform: none; }
+
+/* Closed is closed, shadow included. The drawer parks just off the edge, and
+   its drop shadow does not park with it: it was spilling 30px of grey down the
+   side of every page, which reads as a scrollbar and sits right where the
+   toolbar's handle is. It goes once the drawer has finished sliding away, and
+   is back the moment it opens, since `transition` is taken from the state
+   being entered. */
+.rv-drawer:not(.open),
+html[data-sn-panel] .rv-drawer:not(.open) {
+  box-shadow: none;
+  transition: transform .38s var(--rv-ease), box-shadow 0s linear .38s;
+}
+
+/* ---- Light ---------------------------------------------------------------- */
+/*
+   The same glass, the other way up. Only the tokens change, every rule in this
+   file is written against them, which is what makes a second theme eleven lines
+   instead of a second stylesheet.
+
+   The three MEANING colours do not move. Amber is outstanding, green is
+   settled, blue is a decision, and a reviewer who learns that in one theme must
+   not have to learn it again in the other; they are only darkened enough to
+   hold their contrast against white.
+*/
+html[data-sn-theme="light"] {
+  --rv-surface:  #FFFFFF;
+  --rv-sunken:   #F1F2F4;
+  --rv-field:    #FFFFFF;
+  --rv-line:     #D8DBE0;
+  --rv-text:     #2B3038;
+  --rv-muted:    #6B7280;
+  --rv-hover:    #ECEEF1;
+  --rv-panel:    rgba(252,252,253,.86);
+  --rv-note:     #C77A16;
+  --rv-note-ink: #FFFFFF;
+  --rv-accent:     #C77A16;
+  --rv-accent-ink: #FFFFFF;
+  --rv-ok:         #0B7A3E;
+  --rv-done:     #0B7A3E;
+  --rv-decision: #1A54AB;
+}
+html[data-sn-theme="light"] .rv-drawer-head h2,
+html[data-sn-theme="light"] .rv-dialog h3,
+html[data-sn-theme="light"] .rv-name-row input,
+html[data-sn-theme="light"] .rv-mail-box input,
+html[data-sn-theme="light"] .rv-card-text,
+html[data-sn-theme="light"] .rv-btn:hover,
+html[data-sn-theme="light"] .rv-icon:hover,
+html[data-sn-theme="light"] .rv-chip:hover,
+html[data-sn-theme="light"] .rv-mini:hover { color: var(--rv-text); }
+html[data-sn-theme="light"] .rv-chip.on { background: var(--rv-text); color: #fff; }
+html[data-sn-theme="light"] .rv-row:hover,
+html[data-sn-theme="light"] .rv-row.active,
+html[data-sn-theme="light"] .rv-row.editing { background: #EEF0F3; }
+html[data-sn-theme="light"] .rv-toast,
+html[data-sn-theme="light"] .rv-tip,
+html[data-sn-theme="light"] .rv-modal { background: rgba(120,128,140,.42); }
+html[data-sn-theme="light"] .rv-armbar { background: rgba(255,255,255,.9); }
+/* The badge's ring is punched out of the toolbar behind it, which is a
+   different colour now. */
+html[data-sn-theme="light"] .rv-count { box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+
+/* ---- Settings ------------------------------------------------------------- */
+
+.rv-field-label {
+  width: 100%;
+  margin: 2px 0 -2px;
+  font: 600 11px/1 var(--rv-font);
+  color: var(--rv-text);
+}
+
+/* A row of choices, one of them on. Buttons rather than a <select>: four words
+   in a row that shows which is current beats a dropdown that has to be opened
+   to answer the same question. */
+.rv-choice {
+  display: flex; flex-wrap: wrap; gap: 3px;
+  padding: 3px;
+  background: var(--rv-sunken);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 11px;
+  width: 100%;
+}
+.rv-choice-btn {
+  position: relative;
+  flex: 1 1 auto;
+  height: 28px; padding: 0 10px;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--rv-muted);
+  font: 600 11.5px/1 var(--rv-font);
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), color .18s var(--rv-ease);
+}
+.rv-choice-btn:hover { color: var(--rv-text); background: var(--rv-hover); }
+.rv-choice-btn.on { background: var(--rv-accent); color: var(--rv-accent-ink); }
+.rv-choice-btn.rv-swatch {
+  flex: 0 0 auto;
+  width: 40px; height: 28px;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.12);
+}
+.rv-choice-btn.rv-swatch.on { box-shadow: 0 0 0 2px var(--rv-accent); }
+
+/* A list of things that can be turned on, reordered or renamed. */
+.rv-list {
+  display: flex; flex-direction: column; gap: 2px;
+  width: 100%;
+  margin-top: 2px;
+}
+.rv-list-row {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 6px;
+  border-radius: 9px;
+  border: 1.5px solid transparent;
+}
+.rv-list-row:hover { background: var(--rv-sunken); border-color: var(--rv-line); }
+.rv-list-row.off { opacity: .45; }
+.rv-list-icon { display: grid; place-items: center; color: var(--rv-text); flex: none; }
+.rv-list-icon svg { width: 15px; height: 15px; }
+.rv-list-name { font: 600 12px/1.2 var(--rv-font); color: var(--rv-text); }
+.rv-list-where {
+  margin-right: auto;
+  font: 500 10.5px/1 var(--rv-font);
+  color: var(--rv-muted);
+}
+.rv-list-row .rv-icon:disabled { opacity: .28; cursor: default; }
+.rv-list-input {
+  flex: 1; min-width: 0; height: 28px;
+  background: var(--rv-field);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 8px;
+  padding: 0 8px;
+  color: var(--rv-text);
+  font: 500 12px var(--rv-font);
+}
+.rv-list-input:focus { outline: 0; border-color: var(--rv-accent); }
+
+/* On or off, in the width of a word. */
+.rv-toggle {
+  flex: none;
+  width: 34px; height: 20px;
+  border: 0; border-radius: 999px;
+  background: var(--rv-line);
+  cursor: pointer;
+  position: relative;
+  transition: background .2s var(--rv-ease);
+}
+.rv-toggle::after {
+  content: '';
+  position: absolute; top: 3px; left: 3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #fff;
+  transition: transform .22s var(--rv-spring);
+}
+.rv-toggle.on { background: var(--rv-ok); }
+.rv-toggle.on::after { transform: translateX(14px); }
+
+.rv-dot {
+  flex: none;
+  width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.25);
+}
+
+/* ---- Search --------------------------------------------------------------- */
+/*
+   Narrows what the filters above have already let through, rather than reaching
+   past them: two controls that each ignored the other would produce a list
+   nobody can explain, "Open" selected, and an archived note in it.
+*/
+.rv-search {
+  display: flex; align-items: center; gap: 7px;
+  margin: 12px 16px 0;
+  padding: 0 8px 0 10px;
+  height: 32px;
+  background: var(--rv-field);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 9px;
+  transition: border-color .18s var(--rv-ease);
+}
+.rv-search:focus-within { border-color: var(--rv-accent); }
+.rv-search.on { border-color: var(--rv-accent); }
+.rv-search > svg { width: 14px; height: 14px; flex: none; color: var(--rv-muted); }
+.rv-search input {
+  flex: 1; min-width: 0;
+  height: 100%;
+  border: 0; background: transparent;
+  color: var(--rv-text);
+  font: 500 12px var(--rv-font);
+}
+.rv-search input:focus { outline: 0; }
+.rv-search input::placeholder { color: var(--rv-muted); }
+.rv-search .rv-icon { opacity: 0; pointer-events: none; }
+.rv-search.on .rv-icon { opacity: 1; pointer-events: auto; }
+
+/* ---- The composer --------------------------------------------------------- */
+/*
+   A BOX TO TYPE IN AND A LINE OF QUIET ICONS UNDER IT.
+
+   It was a form: a labelled name field, a textarea, nine label chips and two
+   buttons, all on screen the instant a marker landed. Four of those five things
+   are about FILING a note and none of them is the note, so the moment that
+   matters most, where somebody has just pointed at something and is about to
+   say why, opened with the paperwork.
+
+   Emoji, an image and the labels each open in the same tray under the text and
+   close again, so this is one row taller than a textarea until it is asked for
+   something.
+*/
+.rv-compose { display: flex; flex-direction: column; }
+
+.rv-compose textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 2px 8px;
+  color: var(--rv-text);
+  font: 400 12.5px/1.55 var(--rv-font);
+}
+.rv-compose textarea:focus { outline: 0; }
+.rv-compose textarea::placeholder { color: var(--rv-muted); }
+
+/* The name, once, as one line. Not a labelled field with a hint under it,
+   that was three lines of housekeeping on top of a note somebody is trying to
+   write. WHY it is asked is behind the (?), where a question belongs. */
+.rv-who-inline {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 6px;
+  padding: 0 0 7px;
+  border-bottom: 1.5px solid var(--rv-line);
+}
+.rv-who-inline input {
+  flex: 1; min-width: 0; height: 26px;
+  background: transparent;
+  border: 0;
+  padding: 0 2px;
+  color: var(--rv-text);
+  font: 600 12px var(--rv-font);
+}
+.rv-who-inline input:focus { outline: 0; }
+.rv-who-inline input::placeholder { color: var(--rv-muted); font-weight: 500; }
+.rv-who-inline input.want::placeholder { color: var(--rv-accent); }
+.rv-why {
+  position: relative;
+  flex: none;
+  display: grid; place-items: center;
+  width: 15px; height: 15px;
+  border: 1px solid currentColor; border-radius: 50%;
+  background: transparent;
+  color: var(--rv-muted);
+  font: 700 9px/1 var(--rv-font);
+  cursor: help;
+  /* Quiet. It is there for the moment somebody wonders, and invisible the rest
+     of the time, which is most of the time. */
+  opacity: .45;
+  transition: opacity .18s var(--rv-ease);
+}
+.rv-why:hover { opacity: 1; color: var(--rv-text); }
+/* THE FAR RIGHT OF EVERY HEADING IS THE SAME THING.
+
+   Whichever of the two comes first takes the free space, so the (?) lands
+   against the edge in every section and a Reset, where there is one, sits
+   inboard of it rather than pushing it about. */
+.rv-sec-head .rv-sec-title + .rv-why { margin-left: auto; }
+.rv-sec-head .rv-sec-reset { margin-left: auto; }
+.rv-sec-head .rv-sec-reset + .rv-why { margin-left: 9px; }
+.rv-sec-head:hover .rv-why { opacity: .8; }
+
+.rv-compose-bar {
+  display: flex; align-items: center; gap: 2px;
+  padding-top: 7px;
+  border-top: 1.5px solid var(--rv-line);
+}
+.rv-spacer { flex: 1 1 auto; }
+
+.rv-compose-ic {
+  position: relative;
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--rv-muted);
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), color .18s var(--rv-ease);
+}
+.rv-compose-ic:hover { background: var(--rv-hover); color: var(--rv-text); }
+.rv-compose-ic.on { background: var(--rv-hover); color: var(--rv-accent); }
+.rv-compose-ic svg { width: 16px; height: 16px; }
+.rv-discard-ic:hover { background: #3a201c; color: #fff; }
+
+/* Send is the one coloured thing in the composer, because it is the one thing
+   that finishes it. */
+.rv-send {
+  position: relative;
+  width: 30px; height: 30px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: var(--rv-accent); color: var(--rv-accent-ink);
+  cursor: pointer;
+  transition: background .18s var(--rv-ease), transform .12s var(--rv-ease), opacity .18s var(--rv-ease);
+}
+.rv-send svg { width: 16px; height: 16px; }
+.rv-send:hover { filter: brightness(1.08); }
+.rv-send:active { transform: scale(.92); }
+/* Empty, or waiting for a name: it keeps its shape and loses its colour, so it
+   reads as not yet rather than broken. */
+.rv-send:disabled {
+  background: var(--rv-line); color: var(--rv-muted); cursor: not-allowed;
+}
+
+/* The tray. One thing at a time, under the text. */
+.rv-tray:empty { display: none; }
+.rv-tray {
+  margin: 2px 0 8px;
+  padding: 8px;
+  background: var(--rv-sunken);
+  border: 1.5px solid var(--rv-line);
+  border-radius: 10px;
+  animation: rv-tray-in .18s var(--rv-ease) both;
+}
+@keyframes rv-tray-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to   { opacity: 1; transform: none; }
+}
+.rv-tray .rv-tag-pick { margin: 0; }
+
+.rv-emoji {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 1px;
+}
+.rv-emoji-btn {
+  height: 26px;
+  border: 0; border-radius: 6px;
+  background: transparent;
+  font-size: 15px; line-height: 1;
+  cursor: pointer;
+}
+.rv-emoji-btn:hover { background: var(--rv-hover); }
+
+/* ---- Images on a note ----------------------------------------------------- */
+/*
+   Downscaled on the way in, see takeImage(). Everything here travels: through
+   localStorage, through a whole-board POST, into everyone else's browser, so a
+   4MB phone screenshot becomes about 120KB. A note with a picture in it, rather
+   than a picture with a note attached.
+*/
+.rv-shots { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-shots:empty { display: none; }
+.rv-shots-read { margin-top: 8px; }
+.rv-shot-box { position: relative; }
+.rv-shot {
+  display: block; padding: 0;
+  width: 62px; height: 62px;
+  border: 1.5px solid var(--rv-line); border-radius: 9px;
+  background: var(--rv-sunken);
+  overflow: hidden; cursor: zoom-in;
+  transition: border-color .18s var(--rv-ease);
+}
+.rv-shot:hover { border-color: var(--rv-accent); }
+.rv-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-shot-x {
+  position: absolute; top: -5px; right: -5px;
+  width: 17px; height: 17px;
+  border: 0; border-radius: 50%;
+  background: var(--rv-sunken); color: var(--rv-text);
+  box-shadow: 0 0 0 1.5px var(--rv-line);
+  font: 700 11px/15px var(--rv-font);
+  cursor: pointer;
+}
+.rv-shot-x:hover { background: #C0392B; color: #fff; box-shadow: 0 0 0 1.5px #C0392B; }
+
+/* Full size, on the modal the questions use. */
+.rv-dialog.rv-lightbox {
+  max-width: min(92vw, 900px);
+  padding: 12px;
+}
+.rv-lightbox img {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  border-radius: 9px;
+  margin: 0 auto;
+}
+.rv-lightbox .rv-dialog-actions { margin-top: 12px; }
+
+/* A label chosen shows on the bar rather than only inside the tray. */
+.rv-compose-chip { margin-left: 4px; }
+
+/* ---- Who said it ---------------------------------------------------------- */
+/*
+   A name in a byline is read; a face is recognised. There are no accounts here
+   and there is not going to be an avatar upload, so the picture is made out of
+   the only thing there is, the name: initials, and a hue taken from the
+   letters, so the same person is the same colour on every note in everybody's
+   browser with nothing stored and nothing fetched.
+*/
+.rv-avatar {
+  flex: none;
+  display: inline-grid; place-items: center;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--rv-line);
+  color: #fff;
+  font: 700 8.5px/1 var(--rv-font);
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14);
+  user-select: none;
+}
+.rv-avatar.sm { width: 17px; height: 17px; font-size: 7.5px; }
+.rv-avatar.nobody { background: var(--rv-line); color: var(--rv-muted); }
+.rv-stamp .rv-avatar { flex: none; }
+
+
+
+/* ---- The answer, on a note that was closed from outside ------------------- */
+.rv-reply {
+  margin-top: 8px; padding: 6px 9px;
+  border-left: 2.5px solid var(--rv-done);
+  background: var(--rv-sunken);
+  border-radius: 0 6px 6px 0;
+  font: 400 12.5px/1.45 var(--rv-font);
+  color: var(--rv-text);
+  overflow-wrap: anywhere;
+}
+/* A done note is struck through, and the strike would run through the answer
+   too. An inline-block does not inherit a parent's text-decoration. */
+.rv-row-text .rv-reply { display: inline-block; width: 100%; box-sizing: border-box; color: var(--rv-text); }
+.rv-reply b { display: block; font-weight: 700; font-size: 10.5px; letter-spacing: .03em; color: var(--rv-done); margin-bottom: 2px; }
+
+/* ---- Raised as an issue --------------------------------------------------- */
+.rv-issue-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 18px; padding: 0 7px 0 5px;
+  margin-left: 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--rv-line);
+  background: var(--rv-sunken);
+  color: var(--rv-text);
+  font: 700 9.5px/1 var(--rv-font);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.rv-issue-chip:hover { border-color: var(--rv-accent); color: #fff; }
+.rv-issue-chip svg { width: 11px; height: 11px; }
+.rv-row-text .rv-issue-chip { margin: 4px 0 0; }
+/* Sent, and on its way back: the tool that made it is the way to it now. */
+.rv-icon.on { color: var(--rv-done); }
+
+/* Connected tools: one row per connection, its state at the end. */
+.rv-conns .rv-field-label { margin-top: 8px; }
+.rv-conns .rv-field-label:first-child { margin-top: 0; }
+.rv-conn { cursor: default; }
+.rv-conn .rv-list-name { flex: none; }
+.rv-conn .rv-list-where {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rv-conn-state {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  font: 700 9.5px/1 var(--rv-font);
+  letter-spacing: .04em; text-transform: uppercase;
+  color: var(--rv-muted);
+}
+.rv-conn-state::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+.rv-conn-state.working { color: var(--rv-ok); }
+.rv-conn-state.problem { color: var(--rv-accent); }
+.rv-conn-state.paused { color: #8FA3BF; }
+
+/* Create issue, bottom right of the card. */
+.rv-stamp .rv-issue-chip, .rv-stamp .rv-issue-go { margin-left: auto; }
+.rv-issue-go {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 10px 0 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--rv-accent);
+  background: color-mix(in srgb, var(--rv-accent) 14%, transparent);
+  color: var(--rv-text);
+  font: 700 11px/1 var(--rv-font);
+  cursor: pointer;
+  transition: background .15s var(--rv-ease);
+}
+.rv-issue-go svg { width: 13px; height: 13px; color: var(--rv-accent); }
+.rv-issue-go:hover { background: var(--rv-accent); color: #1A1D22; }
+.rv-issue-go:hover svg { color: #1A1D22; }
+.rv-issue-go:disabled { opacity: .6; cursor: default; background: transparent; }
+.rv-issue-chip.waiting { border-style: dashed; color: var(--rv-muted); }
+/* Waiting with nothing to file it: a button, because it is the way out. */
+button.rv-issue-chip.stuck { cursor: pointer; color: var(--rv-text); border-color: color-mix(in srgb, var(--rv-accent) 55%, transparent); }
+button.rv-issue-chip.stuck:hover { border-color: var(--rv-accent); }
+.rv-conn .rv-conn-doc { flex: none; margin: -4px -2px -4px 0; }
+
+/* A connection needs attention: a dot on the gear, a line above the list. */
+.rv-icon.rv-has-alert { position: relative; }
+.rv-icon.rv-has-alert::after {
+  content: ""; position: absolute; top: 2px; right: 2px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--rv-accent); box-shadow: 0 0 0 2px var(--rv-panel, #1B1E23);
+}
+.rv-conn-notice {
+  display: flex; align-items: center; gap: 7px;
+  width: calc(100% - 20px); margin: 0 10px 8px;
+  padding: 7px 10px;
+  border: 1.5px solid color-mix(in srgb, var(--rv-accent) 40%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--rv-accent) 10%, transparent);
+  color: var(--rv-text);
+  font: 600 11.5px/1.3 var(--rv-font);
+  text-align: left; cursor: pointer;
+}
+.rv-conn-notice[hidden] { display: none; }
+.rv-conn-notice:hover { background: color-mix(in srgb, var(--rv-accent) 16%, transparent); }
+.rv-conn-notice-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rv-accent); }
+.rv-conn-notice-text { flex: 1 1 auto; min-width: 0; }
+.rv-conn-notice-more { flex: none; color: var(--rv-accent); font-weight: 700; }
+.rv-conn .rv-conn-doc svg { width: 13px; height: 13px; }
+/* Nothing connected: one plain block above the rows, saying what connecting
+   gets you and where to start. Quiet, not amber; nothing is wrong. */
+.rv-conn-empty {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  margin: 2px 0 12px; padding: 11px 12px;
+  border: 1.5px solid var(--rv-line); border-radius: 10px;
+  font: 400 11.5px/1.5 var(--rv-font); color: var(--rv-muted);
+}
+.rv-conn-empty strong { font: 700 12.5px/1.3 var(--rv-font); color: var(--rv-text); }
+.rv-conn-empty p { margin: 0; }
+.rv-conn-empty .rv-mini { margin-top: 3px; }
+
+.rv-conn-gap { flex: none; width: 20px; }
+.rv-conns .rv-choice { margin-top: 2px; }
+
+/* ---- The panel scrolls one way ------------------------------------------- */
+/*
+   Down. A list of notes has no second axis, and a stray pixel of width, a long
+   unbroken word, a chip row, a thumbnail strip, used to turn the whole panel
+   into something you could shove sideways, which looks like a fault in the
+   product because it is one.
+*/
+/* `clip`, not `hidden`. A hidden box still scrolls, it just has no scrollbar
+   to say so, which is exactly the bug: the settings sheet is parked 7% to the
+   right when it is closed, so the panel could be shoved sideways by 27px with a
+   trackpad and look broken. `clip` means there is no scroll container here at
+   all, in either axis, however wide something inside turns out to be. */
+.rv-drawer { overflow: clip; }
+.rv-drawer-body { overflow-x: hidden; overscroll-behavior: contain; }
+.rv-filters, .rv-filters-tags, .rv-sheet-body { overflow-x: hidden; }
+.rv-row, .rv-row-text, .rv-list-row, .rv-sheet-row { min-width: 0; }
+.rv-row-text { overflow-wrap: anywhere; }
+.rv-drawer-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Settings, folded ----------------------------------------------------- */
+/*
+   Eight headings with everything under all of them at once is a wall, and a
+   wall is a thing people scroll past rather than read. Each section is a button
+   now; which ones were open is remembered, so the two anybody actually changes
+   are the two that are open and the rest is a tidy list of what exists.
+*/
+.rv-sec { border-bottom: 1.5px solid var(--rv-line); }
+.rv-sec:last-child { border-bottom: 0; }
+
+.rv-sec-head {
+  display: flex; align-items: center; gap: 7px;
+  width: 100%; height: 38px; padding: 0 2px;
+  border: 0; background: transparent;
+  color: var(--rv-muted);
+  font: 700 10px/1 var(--rv-font);
+  letter-spacing: .6px; text-transform: uppercase;
+  cursor: pointer;
+  transition: color .18s var(--rv-ease);
+}
+.rv-sec-head:hover { color: var(--rv-text); }
+.rv-sec.open .rv-sec-head { color: var(--rv-text); }
+.rv-chev {
+  display: grid; place-items: center;
+  width: 14px; height: 14px; flex: none;
+  transform: rotate(-90deg);
+  transition: transform .22s var(--rv-ease);
+}
+.rv-sec.open .rv-chev { transform: none; }
+.rv-chev svg { width: 13px; height: 13px; }
+
+.rv-sec-body { display: none; padding: 0 0 14px; }
+.rv-sec.open .rv-sec-body { display: block; animation: rv-sec-in .2s var(--rv-ease) both; }
+@keyframes rv-sec-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+.rv-sec-body .rv-hint:first-child { margin-top: 0; }
+
+/* ---- Swatches fill the row ------------------------------------------------ */
+/*
+   Nine backdrops wrapping onto a second line with a ragged gap at the end is a
+   row that looks broken rather than full. A grid divides whatever width there
+   is between however many there are: one line, edge to edge, at any width and
+   any number of them.
+*/
+.rv-choice.rv-swatches {
+  display: grid;
+  grid-template-columns: repeat(var(--rv-cols, 9), minmax(0, 1fr));
+  gap: 4px;
+}
+.rv-choice.rv-swatches .rv-choice-btn.rv-swatch {
+  width: auto; height: 30px; flex: none;
+  border-radius: 7px;
+}
+
+/* ---- Putting a section back ----------------------------------------------- */
+/*
+   Per section, not one reset at the bottom of the sheet: somebody who spent a
+   minute arranging their toolbar and then made a mess of the colours should be
+   able to undo the colours. It appears only where something has actually been
+   changed, a row of Reset buttons against untouched settings is a row of
+   buttons that do nothing, on a sheet whose job is to stop looking complicated.
+*/
+.rv-sec-reset {
+  position: relative;
+  height: 22px; padding: 0 8px;
+  border: 1.5px solid var(--rv-line); border-radius: 7px;
+  background: transparent; color: var(--rv-muted);
+  font: 700 9.5px/1 var(--rv-font);
+  letter-spacing: .04em; text-transform: uppercase;
+  cursor: pointer;
+  transition: color .18s var(--rv-ease), border-color .18s var(--rv-ease);
+}
+.rv-sec-reset:hover { color: var(--rv-text); border-color: var(--rv-muted); }
+
+/* ---- About ---------------------------------------------------------------- */
+.rv-about strong {
+  display: block;
+  font: 700 13px/1.3 var(--rv-font);
+  color: var(--rv-text);
+}
+.rv-about p {
+  margin: 5px 0 0;
+  font: 400 11.5px/1.55 var(--rv-font);
+  color: var(--rv-muted);
+  text-wrap: pretty;
+}
+.rv-about-by a { color: var(--rv-accent); text-decoration: none; font-weight: 700; }
+.rv-about-by a:hover { text-decoration: underline; }
+.rv-about + .rv-sheet-row { margin-top: 10px; }
+
+/* The keys, in a dialog rather than a tooltip: it is a table, and a table does
+   not fit in a line of grey text. */
+.rv-keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 12px;
+  margin-top: 14px;
+  align-items: center;
+}
+.rv-keys kbd {
+  justify-self: start;
+  padding: 3px 7px;
+  border: 1.5px solid var(--rv-line); border-bottom-width: 2.5px;
+  border-radius: 6px;
+  background: var(--rv-sunken);
+  color: var(--rv-text);
+  font: 700 10.5px/1 var(--rv-font);
+  white-space: nowrap;
+}
+.rv-keys span {
+  font: 400 12px/1.4 var(--rv-font);
+  color: var(--rv-muted);
+  text-wrap: pretty;
+}
+
+/* ---- A (?) that can hold a paragraph -------------------------------------- */
+/*
+   These were four lines of grey prose under the control they explain, which
+   everybody reads once and then scrolls past forever. Beside the label, they
+   are there the moment somebody wonders and invisible the rest of the time.
+*/
+.rv-field-label { display: flex; align-items: center; gap: 6px; }
+
+
+
+/* ---- while the screen is being captured ------------------------------------
+   The layer's own furniture steps out of its own photograph. The MARKS do not:
+   a screenshot with the pin still on it says where to look, which is the whole
+   reason for taking one. It is the composer sitting over the page that nobody
+   wants in the picture.
+
+   `visibility`, not `display`: this lasts about a fifth of a second, and
+   removing these from the flow would reflow the page under the very shot being
+   taken, so the picture would show a layout the reviewer never saw.
+
+   No transition, on purpose. A fade here is a fade caught halfway in the
+   frame. */
+.rv-shooting .rv-compose,
+.rv-shooting .rv-drawer,
+.rv-shooting .rv-cards,
+.rv-shooting .rv-modal,
+.rv-shooting .rv-toast,
+.rv-shooting .rv-tip,
+.rv-shooting .rv-armbar,
+.rv-shooting .rv-toolset {
+  visibility: hidden !important;
+  transition: none !important;
+}

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas, Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- A prototype. It knows nothing about Notefix. -->
+
+<!-- Below 1024 the sidebar is replaced by this. Two navigations in the markup,
+     one visible at a time - which is exactly the kind of thing that makes a
+     mark's fractional x meaningless across widths. -->
+<nav class="topnav">
+  <span class="dot"></span>
+    <a href="index.html" class="on">Overview</a>
+    <a href="projects.html">Projects</a>
+    <a href="reports.html">Reports</a>
+</nav>
+
+<div class="shell">
+
+  <aside class="side">
+    <div class="brand"><span class="dot"></span><b>Atlas</b></div>
+    <div class="grp">Workspace</div>
+      <a href="index.html" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</a>
+      <a href="projects.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Projects</a>
+      <a href="reports.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Reports</a>
+    <div class="grp">Organisation</div>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16.5 5.2a3.3 3.3 0 0 1 0 5.6M17.5 14.4c2.1.6 3.5 2.5 3.5 5.1"/></svg> People</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M21.5 12h-2.4M4.9 12H2.5M18.7 5.3l-1.7 1.7M7 17l-1.7 1.7M18.7 18.7 17 17M7 7 5.3 5.3"/></svg> Settings</a>
+    <div class="foot">Northwind Ltd · Pro plan</div>
+  </aside>
+
+  <main class="main">
+    <div class="bar">
+      <h1>Overview</h1>
+      <div class="search">Search…</div>
+      <button class="btn">Export</button><button class="btn pri">New project</button>
+    </div>
+    <div class="body">
+      <div class="stats">
+        <div class="stat"><div class="t">Active projects</div><div class="n">18</div><div class="d">+3 this month</div></div>
+        <div class="stat"><div class="t">Billable hours</div><div class="n">1,284</div><div class="d">+8.2%</div></div>
+        <div class="stat"><div class="t">Overdue</div><div class="n">4</div><div class="d down">+2 this week</div></div>
+        <div class="stat"><div class="t">Utilisation</div><div class="n">86%</div><div class="d">+4 pts</div></div>
+      </div>
+
+      <div class="panel">
+        <header><h2>Hours logged</h2><a href="reports.html">Full report</a></header>
+        <div class="chart"><i style="height:38%"></i><i style="height:52%"></i><i style="height:44%"></i><i style="height:61%"></i><i style="height:55%"></i><i style="height:72%"></i><i style="height:66%"></i><i style="height:80%"></i><i style="height:74%"></i><i style="height:88%"></i><i style="height:69%"></i><i style="height:92%"></i><i style="height:58%"></i><i style="height:77%"></i><i style="height:84%"></i><i style="height:61%"></i><i style="height:70%"></i><i style="height:95%"></i></div>
+      </div>
+
+      <div class="panel">
+        <header><h2>Projects needing attention</h2><a href="projects.html">All projects</a></header>
+      <table class="t-projects">
+        <thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Due</th></tr></thead>
+        <tbody>
+        <tr>
+          <td><b>Harbour rebuild</b><span class="sub" data-status="At risk">Northwind Ltd</span></td>
+          <td><span class="pill risk">At risk</span></td>
+          <td>78%</td>
+          <td>12 Apr</td>
+        </tr>
+        <tr>
+          <td><b>Kestrel</b><span class="sub" data-status="On track">Internal</span></td>
+          <td><span class="pill live">On track</span></td>
+          <td>44%</td>
+          <td>30 Apr</td>
+        </tr>
+        <tr>
+          <td><b>Atlas Core</b><span class="sub" data-status="On track">Internal</span></td>
+          <td><span class="pill live">On track</span></td>
+          <td>91%</td>
+          <td>2 Apr</td>
+        </tr>
+        <tr>
+          <td><b>Lanternfish</b><span class="sub" data-status="Paused">Bramble & Co</span></td>
+          <td><span class="pill idle">Paused</span></td>
+          <td>12%</td>
+          <td>-</td>
+        </tr>
+        <tr>
+          <td><b>Meridian</b><span class="sub" data-status="On track">Northwind Ltd</span></td>
+          <td><span class="pill live">On track</span></td>
+          <td>63%</td>
+          <td>19 May</td>
+        </tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </main>
+
+  <aside class="rail">
+    <h2>Activity</h2>
+    <div class="feed">
+      <div class="it"><div class="av">AL</div><div><p><b>Ada Lovelace</b> moved <b>Harbour rebuild</b> to At risk</p><span>14 minutes ago</span></div></div>
+      <div class="it"><div class="av">GH</div><div><p><b>Grace Hopper</b> closed 6 tickets in <b>Kestrel</b></p><span>1 hour ago</span></div></div>
+      <div class="it"><div class="av">AT</div><div><p><b>Alan Turing</b> published the March report</p><span>3 hours ago</span></div></div>
+      <div class="it"><div class="av">KJ</div><div><p><b>Katherine Johnson</b> added 3 members to <b>Atlas Core</b></p><span>Yesterday</span></div></div>
+    </div>
+
+    <h2>Up next</h2>
+    <div class="feed">
+      <div class="it"><div class="av">01</div><div><p>Quarterly review with Northwind</p><span>Tomorrow, 10:00</span></div></div>
+      <div class="it"><div class="av">02</div><div><p>Budget sign-off, Harbour rebuild</p><span>Thursday, 14:30</span></div></div>
+      <div class="it"><div class="av">03</div><div><p>Design walkthrough, Kestrel</p><span>Friday, 09:00</span></div></div>
+    </div>
+  </aside>
+
+</div>
+</body>
+</html>
